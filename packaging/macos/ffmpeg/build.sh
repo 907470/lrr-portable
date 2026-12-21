@@ -14,7 +14,9 @@
 #   - libswscale, which turns the frames into the game's RGB.
 #
 # With LRR_FFMPEG_PLATFORM=ios it cross-compiles for an iPhone or iPad
-# (arm64, IPHONEOS_DEPLOYMENT_TARGET, default 14.0) on a Mac with Xcode, for
+# (arm64, IPHONEOS_DEPLOYMENT_TARGET, default 14.0, without assembly: libswscale
+# builds a helper that generates its NEON code and must run on the build Mac,
+# and the game's old, small movies need no NEON) on a Mac with Xcode, for
 # packaging/ios: the same libraries and licence, with the checks that need to
 # run the build (the licence printout) replaced by reading its config.h.
 #
@@ -99,6 +101,7 @@ build() {
             ./configure --prefix="$prefix" "${CONFIGURE_FLAGS[@]}" \
                 --enable-cross-compile --target-os=darwin --arch=arm64 \
                 --cc="$cc" --enable-pic \
+                --disable-asm \
                 --extra-cflags="-arch arm64 -isysroot $sdk -miphoneos-version-min=$ios_target" \
                 --extra-ldflags="-arch arm64 -isysroot $sdk -miphoneos-version-min=$ios_target"
             make -j"$(sysctl -n hw.ncpu)"
