@@ -11,6 +11,26 @@
 #include <cstdio>
 #include <string>
 
+@interface LrrFolderPickerDelegate : NSObject <UIDocumentPickerDelegate>
+@property(nonatomic, strong) NSURL* pickedURL;
+@property(nonatomic) BOOL done;
+@end
+
+@implementation LrrFolderPickerDelegate
+
+- (void)documentPicker:(UIDocumentPickerViewController*)controller didPickDocumentsAtURLs:(NSArray<NSURL*>*)urls
+{
+    self.pickedURL = urls.firstObject;
+    self.done = YES;
+}
+
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller
+{
+    self.done = YES;
+}
+
+@end
+
 namespace {
 
 FILE* g_logFile = NULL;
@@ -49,25 +69,6 @@ bool HasGameFiles(NSURL* p_dir)
     return false;
 }
 
-@interface LrrFolderPickerDelegate : NSObject <UIDocumentPickerDelegate>
-@property(nonatomic, strong) NSURL* pickedURL;
-@property(nonatomic) BOOL done;
-@end
-
-@implementation LrrFolderPickerDelegate
-
-- (void)documentPicker:(UIDocumentPickerViewController*)controller didPickDocumentsAtURLs:(NSArray<NSURL*>*)urls
-{
-    self.pickedURL = urls.firstObject;
-    self.done = YES;
-}
-
-- (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller
-{
-    self.done = YES;
-}
-
-@end
 
 /* Shows the system folder picker over a temporary window, and waits. */
 NSURL* ShowFolderPicker()
