@@ -1,0 +1,128 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Gwen Fredrickson <noreply@users.noreply.github.com>
+Date: Mon, 21 Dec 2026 00:31:08 -0600
+Subject: [PATCH] feat(miniwin): fit the virtual display in the window's safe
+ area
+
+An iPhone's rounded corners, sensor housing and home indicator cover parts
+of a full-screen window. Read SDL_GetWindowSafeArea and fit the virtual
+display inside it, refitting when the safe area changes. A window with no
+unsafe area, as on a desktop, is fitted whole.
+
+diff --git a/miniwin/include/miniwin/miniwinpresentation.h b/miniwin/include/miniwin/miniwinpresentation.h
+index 62c01f2c..5e8ebbcf 100644
+--- a/miniwin/include/miniwin/miniwinpresentation.h
++++ b/miniwin/include/miniwin/miniwinpresentation.h
+@@ -33,6 +33,15 @@ struct ViewportTransform {
+ // centred.
+ ViewportTransform Miniwin_FitTransform(int virtualW, int virtualH, int windowW, int windowH);
+ 
++// Reads the window's safe area (SDL_GetWindowSafeArea): Miniwin_FitTransform
++// then fits the virtual display inside it, so that nothing lands under an
++// iPhone's rounded corners, its sensor housing or its home indicator. Call it
++// when the window's safe area may have changed; the sizes Miniwin_FitTransform
++// is given are then fitted by the same fractions, whatever their scale. A
++// window with no unsafe area, as on a desktop, is fitted whole.
++struct SDL_Window;
++void Miniwin_UpdateSafeArea(SDL_Window* window);
++
+ // Whether a fit's scale is an exact whole number (1, 2, 3, ...), for which
+ // nearest-neighbour scaling is exact.
+ bool Miniwin_IsIntegerScale(float scale);
+diff --git a/miniwin/src/d3drm/d3drmdevice.cpp b/miniwin/src/d3drm/d3drmdevice.cpp
+index 5d6ccbcd..9c5168e2 100644
+--- a/miniwin/src/d3drm/d3drmdevice.cpp
++++ b/miniwin/src/d3drm/d3drmdevice.cpp
+@@ -175,6 +175,7 @@ HRESULT Direct3DRMDevice2Impl::GetViewports(IDirect3DRMViewportArray** ppViewpor
+ // window's own fit (m_windowTransform) maps events, whatever the target.
+ void Direct3DRMDevice2Impl::Resize()
+ {
++	Miniwin_UpdateSafeArea(DDWindow);
+ 	Miniwin_WindowPixelSize(DDWindow, &m_windowWidth, &m_windowHeight);
+ #ifdef __3DS__
+ 	m_windowWidth = 320; // We are on the lower screen
+@@ -224,7 +225,8 @@ bool Direct3DRMDevice2Impl::ConvertEventToRenderCoordinates(SDL_Event* event)
+ 	}
+ 
+ 	switch (event->type) {
+-	case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: {
++	case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
++	case SDL_EVENT_WINDOW_SAFE_AREA_CHANGED: {
+ 		Resize();
+ 		break;
+ 	}
+diff --git a/miniwin/src/ddraw/presentation.cpp b/miniwin/src/ddraw/presentation.cpp
+index 20d386a9..aead4c22 100644
+--- a/miniwin/src/ddraw/presentation.cpp
++++ b/miniwin/src/ddraw/presentation.cpp
+@@ -9,6 +9,18 @@ MiniwinRenderResolution g_renderResolution = MiniwinRenderResolution::Window;
+ bool g_viewportsFillWindow = true;
+ float g_viewportFieldAspect = 0.0f;
+ 
++// The window's safe area (SDL_GetWindowSafeArea), as the fractions of the
++// window's size that Miniwin_FitTransform keeps clear on each side: an iPhone's
++// rounded corners, its sensor housing and its home indicator. Zero on a window
++// that has no such parts, so the virtual display fits the whole window there.
++struct SafeInset {
++	float left;
++	float top;
++	float right;
++	float bottom;
++};
++SafeInset g_safeInset = {0.0f, 0.0f, 0.0f, 0.0f};
++
+ struct VirtualDisplay {
+ 	SDL_Window* window;
+ 	int width;
+@@ -30,19 +42,47 @@ ViewportTransform Miniwin_FitTransform(int virtualW, int virtualH, int windowW,
+ 	if (virtualW <= 0 || virtualH <= 0 || windowW <= 0 || windowH <= 0) {
+ 		return {1.0f, 0.0f, 0.0f};
+ 	}
+-	float scaleX = (float) windowW / virtualW;
+-	float scaleY = (float) windowH / virtualH;
++	// The virtual display is fitted in the safe area, and the rest of the
++	// window is left to the clear colour.
++	float areaX = g_safeInset.left * windowW;
++	float areaY = g_safeInset.top * windowH;
++	float areaW = windowW * (1.0f - g_safeInset.left - g_safeInset.right);
++	float areaH = windowH * (1.0f - g_safeInset.top - g_safeInset.bottom);
++
++	float scaleX = areaW / virtualW;
++	float scaleY = areaH / virtualH;
+ 	float scale = (scaleX < scaleY) ? scaleX : scaleY;
+ 
+ 	float viewportW = virtualW * scale;
+ 	float viewportH = virtualH * scale;
+ 
+-	float offsetX = (windowW - viewportW) * 0.5f;
+-	float offsetY = (windowH - viewportH) * 0.5f;
++	float offsetX = areaX + (areaW - viewportW) * 0.5f;
++	float offsetY = areaY + (areaH - viewportH) * 0.5f;
+ 
+ 	return {scale, offsetX, offsetY};
+ }
+ 
++void Miniwin_UpdateSafeArea(SDL_Window* window)
++{
++	g_safeInset = {0.0f, 0.0f, 0.0f, 0.0f};
++	SDL_Rect safe;
++	int windowW = 0;
++	int windowH = 0;
++	if (!window || !SDL_GetWindowSafeArea(window, &safe) || !SDL_GetWindowSize(window, &windowW, &windowH) ||
++		windowW <= 0 || windowH <= 0 || safe.w <= 0 || safe.h <= 0) {
++		return;
++	}
++	// Each side is at most a quarter of the window, so a bad report cannot
++	// shrink the picture to nothing.
++	auto fraction = [](int part, int whole) {
++		return SDL_clamp((float) part / whole, 0.0f, 0.25f);
++	};
++	g_safeInset.left = fraction(safe.x, windowW);
++	g_safeInset.top = fraction(safe.y, windowH);
++	g_safeInset.right = fraction(windowW - safe.x - safe.w, windowW);
++	g_safeInset.bottom = fraction(windowH - safe.y - safe.h, windowH);
++}
++
+ bool Miniwin_IsIntegerScale(float scale)
+ {
+ 	float whole = std::round(scale);

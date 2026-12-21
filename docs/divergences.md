@@ -322,6 +322,19 @@ instead of fitted with bars; see the next entry.
   `src/game/lego_unit.c` and `src/game/frontend_unit.c`
   (`[divergence:touch-keyboard]`); #986.
 
+### Safe area
+
+- **Original:** the picture fills a window, or the screen, that is a plain
+  rectangle.
+- **Port:** the picture is fitted inside the window's safe area, the part
+  SDL reports as free of an iPhone's rounded corners, its sensor housing and
+  its home indicator (`SDL_GetWindowSafeArea`). The rest of the window is
+  black. A window with no such parts, as on a desktop, is fitted whole, so
+  nothing changes there.
+- **Why:** the interface sits at the edges of the picture, in the corners
+  and along the bottom, where those parts would cut it off or, for the home
+  indicator, turn a tap on a button into a swipe Home.
+
 ### Movies fill a larger screen mode
 
 - **Original:** the front end plays its movies at 640x480. In a larger
