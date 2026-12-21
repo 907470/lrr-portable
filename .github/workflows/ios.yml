@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
+#
+# The iOS app (packaging/ios): LegoRR.app for iPhone and iPad, built unsigned
+# and zipped into an .ipa for a sideloader (SideStore, AltStore, Sideloadly)
+# to sign with the owner's own Apple ID. Not a required check. The IPA holds
+# no game data; copy LegoRR0.wad, LegoRR1.wad and Data into the app's folder
+# in the Files app (docs/building.md, "iOS").
+name: ios
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios-port]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: iOS (arm64, unsigned IPA)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Install build tools
+        run: brew install ninja
+
+      - name: Bootstrap sparse miniwin
+        run: tools/setup-miniwin.sh
+
+      # SDL3 and iniparser are fetched by CMake at their pinned versions and
+      # built static for the device. The tests are host executables, so they
+      # are left out of a device build.
+      - name: Configure
+        run: |
+          cmake -S . -B build-ios -G Ninja \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+            -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=OFF
+
+      - name: Build
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: "4"
+        run: cmake --build build-ios
+
+      - name: Package unsigned IPA
+        run: |
+          APP=$(find build-ios -maxdepth 2 -name 'LegoRR.app' -type d | head -n1)
+          test -n "$APP" || { echo "LegoRR.app not found" >&2; find build-ios -maxdepth 2 | head -50; exit 1; }
+          echo "app: $APP"
+          ls -la "$APP"
+          test -f "$APP/Info.plist"
+          test -f "$APP/AppIcon60x60@2x.png"
+          rm -rf ipa && mkdir -p ipa/Payload
+          cp -R "$APP" ipa/Payload/
+          (cd ipa && zip -qry ../LegoRR-unsigned.ipa Payload)
+          ls -la LegoRR-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: LegoRR-ios-unsigned-ipa
+          path: LegoRR-unsigned.ipa
+          if-no-files-found: error

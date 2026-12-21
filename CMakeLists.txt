@@ -492,6 +492,10 @@ if(NINTENDO_3DS)
   # (packaging/3ds).
   add_subdirectory(packaging/3ds)
 endif()
+if(IOS)
+  # LegoRR.app, unsigned, for CI to zip into an .ipa (packaging/ios).
+  add_subdirectory(packaging/ios)
+endif()
 
 include(CTest)
 if(BUILD_TESTING)

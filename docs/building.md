@@ -513,6 +513,42 @@ decision, and it needs:
 - for Google Play, an Android App Bundle (`bundleRelease`) and Play App
   Signing.
 
+## iOS
+
+The iPhone and iPad app is `LegoRR.app`, built by CMake with the iOS
+toolchain and zipped into an unsigned `.ipa` by `.github/workflows/ios.yml`
+(run it from the Actions tab, or push to the `ios-port` branch). It follows
+isle-portable's iOS port (`packaging/ios`, `ISLE/ios`): the bundle, its
+Info.plist and the Documents-folder defaults are adapted from there, and
+`src/platform/native/ios/config.cpp` points `diskpath` and `savepath` at the
+app's Documents folder. A Mac with Xcode builds the same way:
+
+```sh
+tools/setup-miniwin.sh
+cmake -S . -B build-ios -G Ninja -DCMAKE_SYSTEM_NAME=iOS \
+  -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
+  -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+  -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+cmake --build build-ios
+# build-ios/LegoRR.app
+```
+
+The app is not signed, and iOS will not run it as it is: install the `.ipa`
+with a sideloader (SideStore, AltStore or Sideloadly), which signs it with
+your own Apple ID. The bundle identifier is `LRR_IOS_BUNDLE_ID`
+(`io.github.robbert229.LegoRR`), and a sideloader may rewrite it. The app
+holds no game data. Copy your own `LegoRR0.wad`, `LegoRR1.wad` and `Data`
+folder into the app's folder in the Files app (the app turns on file
+sharing), then open it; `LegoRR.ini` and the saves are kept there too.
+
+The default 3D device is SDL GPU on Metal (`ios/config.h`), the touch
+gestures (`touch_gestures.h`) are on, and movies are off (`LRR_MOVIES`), as
+there is no FFmpeg on iOS. The tests are host executables, so a device build
+turns them off with `-DBUILD_TESTING=OFF`. The build has not been run on a
+device by this repository's CI yet: the first run of the workflow is the
+check, and a failure there is expected to need a fix.
+
 ## Tests
 
 ```sh

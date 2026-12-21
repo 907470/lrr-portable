@@ -27,9 +27,11 @@
  * tools/version.cmake; docs/releasing.md) and exits; every run also logs it
  * at start-up. */
 #include <SDL3/SDL.h>
-#if defined(__ANDROID__) || defined(__3DS__)
+#if defined(__ANDROID__) || defined(__3DS__) || defined(IOS)
 /* SDL_main.h renames main to SDL_main. On Android, SDL's activity calls it
- * from libLegoRR.so. On the 3DS, SDL supplies the process's main
+ * from libLegoRR.so. On iOS, SDL supplies the process's main, which starts
+ * UIKit's application and calls SDL_main from its launch handler; without
+ * the include there is no UIApplication, so no window. On the 3DS, SDL supplies the process's main
  * (SDL_RunApp), which calls osSetSpeedupEnable(true) before SDL_main: a
  * New 3DS runs the game at 804 MHz with its L2 cache, not at 268 MHz
  * without one. Keep it here; without it the game runs at a third of the
