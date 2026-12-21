@@ -64,8 +64,9 @@ The game's movies need FFmpeg 7 or later at run time, not at build time:
 libswscale with `SDL_LoadObject`, trying the names `CMakeLists.txt` lists for
 the host (`LRR_VIDEO_LIB*`: `.so`, `.dylib` or `.dll`). Without them the game
 skips its movies. `-DLRR_MOVIES=OFF` builds the video library as a stub that
-always reports no movies; it is off already on Emscripten, iOS, Android, the Nintendo
-targets, Vita and DOS.
+always reports no movies; it is off already on Emscripten, Android, the Nintendo
+targets, Vita and DOS. On iOS it is on, but the movies play only when the
+app bundles FFmpeg (`LRR_FFMPEG_DIR`; see "iOS").
 
 The macOS packages bundle their own FFmpeg, so their movies play without
 one installed. `packaging/macos/ffmpeg/build.sh build PREFIX` builds it from
@@ -534,6 +535,18 @@ cmake --build build-ios
 # build-ios/LegoRR.app
 ```
 
+For the movies, iOS has no FFmpeg of its own, so the app bundles the
+same minimal LGPL 2.1 FFmpeg as the macOS app. `packaging/macos/ffmpeg/build.sh`
+cross-compiles it for the device when `LRR_FFMPEG_PLATFORM=ios` (the workflow
+does this), and `-DLRR_FFMPEG_DIR=PREFIX` puts its four libraries in
+`LegoRR.app/Frameworks`, where the game looks first. The sideloader signs
+them with the rest of the app:
+
+```sh
+LRR_FFMPEG_PLATFORM=ios packaging/macos/ffmpeg/build.sh build /tmp/lrr-ffmpeg-ios
+cmake -S . -B build-ios ... -DLRR_FFMPEG_DIR=/tmp/lrr-ffmpeg-ios
+```
+
 The app is not signed, and iOS will not run it as it is: install the `.ipa`
 with a sideloader (SideStore, AltStore or Sideloadly), which signs it with
 your own Apple ID. The bundle identifier is `LRR_IOS_BUNDLE_ID`
@@ -542,9 +555,8 @@ holds no game data. Copy your own `LegoRR0.wad`, `LegoRR1.wad` and `Data`
 folder into the app's folder in the Files app (the app turns on file
 sharing), then open it; `LegoRR.ini` and the saves are kept there too.
 
-The default 3D device is SDL GPU on Metal (`ios/config.h`), the touch
-gestures (`touch_gestures.h`) are on, and movies are off (`LRR_MOVIES`), as
-there is no FFmpeg on iOS. The tests are host executables, so a device build
+The default 3D device is SDL GPU on Metal (`ios/config.h`) and the touch
+gestures (`touch_gestures.h`) are on. The tests are host executables, so a device build
 turns them off with `-DBUILD_TESTING=OFF`. The build has not been run on a
 device by this repository's CI yet: the first run of the workflow is the
 check, and a failure there is expected to need a fix.

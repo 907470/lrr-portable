@@ -13,6 +13,11 @@
 #   - raw video and 8-bit PCM, src/library/testdata/synthetic.avi;
 #   - libswscale, which turns the frames into the game's RGB.
 #
+# With LRR_FFMPEG_PLATFORM=ios it cross-compiles for an iPhone or iPad
+# (arm64, IPHONEOS_DEPLOYMENT_TARGET, default 14.0) on a Mac with Xcode, for
+# packaging/ios: the same libraries and licence, with the checks that need to
+# run the build (the licence printout) replaced by reading its config.h.
+#
 # Usage:
 #   packaging/macos/ffmpeg/build.sh fetch DIR      download and check the source
 #                                                  into DIR, and print its path
@@ -83,6 +88,28 @@ build() {
     tar -xJf "$tarball" -C "$work"
     local src="$work/ffmpeg-$FFMPEG_VERSION"
 
+    if [ "${LRR_FFMPEG_PLATFORM:-}" = ios ]; then
+        local ios_target="${IPHONEOS_DEPLOYMENT_TARGET:-14.0}"
+        local sdk
+        sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
+        local cc
+        cc="$(xcrun --sdk iphoneos --find clang)"
+        (
+            cd "$src"
+            ./configure --prefix="$prefix" "${CONFIGURE_FLAGS[@]}" \
+                --enable-cross-compile --target-os=darwin --arch=arm64 \
+                --cc="$cc" --enable-pic \
+                --extra-cflags="-arch arm64 -isysroot $sdk -miphoneos-version-min=$ios_target" \
+                --extra-ldflags="-arch arm64 -isysroot $sdk -miphoneos-version-min=$ios_target"
+            make -j"$(sysctl -n hw.ncpu)"
+            make install
+        )
+        mkdir -p "$prefix/share/ffmpeg"
+        cp "$src/COPYING.LGPLv2.1" "$prefix/share/ffmpeg/COPYING.LGPLv2.1"
+        check_ios "$prefix" "$src"
+        return
+    fi
+
     local target="${MACOSX_DEPLOYMENT_TARGET:-12.0}"
     (
         cd "$src"
@@ -95,6 +122,35 @@ build() {
     mkdir -p "$prefix/share/ffmpeg"
     cp "$src/COPYING.LGPLv2.1" "$prefix/share/ffmpeg/COPYING.LGPLv2.1"
     check "$prefix" "$work"
+}
+
+# The iOS libraries cannot run here, so the checks read what they were built
+# from: no GPL, version 3 or non-free component was configured in, each
+# library is an arm64 dylib, and links only the system and each other.
+check_ios() {
+    local prefix="$1" src="$2"
+    local flag
+    for flag in GPL VERSION3 NONFREE; do
+        if ! grep -q "^#define CONFIG_$flag 0" "$src/config.h"; then
+            echo "build.sh: CONFIG_$flag is not 0 in config.h" >&2
+            exit 1
+        fi
+    done
+    echo "--disable-everything ${CONFIGURE_FLAGS[*]}" > "$prefix/share/ffmpeg/configuration.txt"
+    local lib
+    for lib in avformat avcodec avutil swscale; do
+        local dylib
+        dylib="$(find "$prefix/lib" -name "lib$lib.[0-9]*.dylib" -type l | head -n 1)"
+        [ -n "$dylib" ] || { echo "build.sh: no lib$lib.<major>.dylib" >&2; exit 1; }
+        lipo -info "$dylib" | grep -q arm64 || { echo "build.sh: $dylib is not arm64" >&2; exit 1; }
+        otool -L "$dylib" | tail -n +2 | awk '{print $1}' | while read -r dep; do
+            case "$dep" in
+                @loader_path/*|/usr/lib/*|/System/Library/*) ;;
+                *) echo "build.sh: $dylib links $dep" >&2; exit 1 ;;
+            esac
+        done
+    done
+    echo "FFmpeg $FFMPEG_VERSION for iOS arm64, in $prefix"
 }
 
 # The libraries say they are LGPL, configured as above, and link nothing

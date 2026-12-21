@@ -44,3 +44,7 @@ set_target_properties(program PROPERTIES
   XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
   XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO"
   XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED "NO")
+
+# The FFmpeg for the movies is copied into the bundle by the top-level
+# CMakeLists.txt, as on macOS: a POST_BUILD command must be added in the
+# directory that defines LegoRR.

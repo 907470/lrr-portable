@@ -280,7 +280,7 @@ target_link_libraries(units PUBLIC miniwin SDL3::SDL3)
 include(CMakeDependentOption)
 cmake_dependent_option(LRR_MOVIES
   "Build the FFmpeg movie library; off builds a no-movies stub" ON
-  "NOT EMSCRIPTEN;NOT IOS;NOT ANDROID;NOT NINTENDO_3DS;NOT NINTENDO_SWITCH;NOT VITA;NOT DOS" OFF)
+  "NOT EMSCRIPTEN;NOT ANDROID;NOT NINTENDO_3DS;NOT NINTENDO_SWITCH;NOT VITA;NOT DOS" OFF)
 if(LRR_MOVIES)
   if(APPLE)
     set(LRR_VIDEO_LIBAVFORMAT "libavformat.63.dylib,libavformat.62.dylib,libavformat.61.dylib,libavformat.dylib")
@@ -290,6 +290,9 @@ if(LRR_MOVIES)
     # The FFmpeg the macOS packages bundle (packaging/macos/ffmpeg/build.sh):
     # its prefix. Its four libraries go into LegoRR.app/Contents/Frameworks
     # (packaging/macos), and the game tries them there before the system's.
+    # On iOS (packaging/ios) the same script cross-compiles it for the
+    # device, and the libraries go into LegoRR.app/Frameworks; iOS has no
+    # system FFmpeg, so without one the game plays no movies.
     set(LRR_FFMPEG_DIR "" CACHE PATH
       "An FFmpeg prefix from packaging/macos/ffmpeg/build.sh to bundle in LegoRR.app")
     set(LRR_BUNDLED_FFMPEG_LIBS "")
@@ -309,7 +312,14 @@ if(LRR_MOVIES)
         endif()
         get_filename_component(_lrr_name "${_lrr_found}" NAME)
         string(TOUPPER "LIB${_lrr_lib}" _lrr_key)
-        set(LRR_VIDEO_${_lrr_key} "@executable_path/../Frameworks/${_lrr_name},${LRR_VIDEO_${_lrr_key}}")
+        # A macOS app keeps Frameworks in Contents/, beside MacOS/; an iOS
+        # app is flat, with Frameworks beside the executable.
+        if(IOS)
+          set(_lrr_frameworks "@executable_path/Frameworks")
+        else()
+          set(_lrr_frameworks "@executable_path/../Frameworks")
+        endif()
+        set(LRR_VIDEO_${_lrr_key} "${_lrr_frameworks}/${_lrr_name},${LRR_VIDEO_${_lrr_key}}")
         list(APPEND LRR_BUNDLED_FFMPEG_LIBS "${_lrr_found}")
       endforeach()
       if(NOT EXISTS "${LRR_FFMPEG_DIR}/share/ffmpeg/COPYING.LGPLv2.1")
@@ -522,6 +532,24 @@ endif()
 # `make run` plays the movies. install() puts the same files in the package
 # (packaging/CMakeLists.txt). LegoRR is a bundle only with packaging on
 # (packaging/macos).
+# On iOS the app is flat: the libraries go into LegoRR.app/Frameworks, where
+# the game looks first, with FFmpeg's licence beside them (packaging/ios). The
+# sideloader signs them with the app.
+if(IOS AND LRR_BUNDLED_FFMPEG_LIBS)
+  foreach(_lrr_lib IN LISTS LRR_BUNDLED_FFMPEG_LIBS)
+    get_filename_component(_lrr_name "${_lrr_lib}" NAME)
+    get_filename_component(_lrr_real "${_lrr_lib}" REALPATH)
+    add_custom_command(TARGET program POST_BUILD
+      COMMAND "${CMAKE_COMMAND}" -E make_directory
+        "$<TARGET_BUNDLE_CONTENT_DIR:program>/Frameworks"
+      COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${_lrr_real}"
+        "$<TARGET_BUNDLE_CONTENT_DIR:program>/Frameworks/${_lrr_name}")
+  endforeach()
+  add_custom_command(TARGET program POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+      "${LRR_FFMPEG_DIR}/share/ffmpeg/COPYING.LGPLv2.1"
+      "$<TARGET_BUNDLE_CONTENT_DIR:program>/FFmpeg-COPYING.LGPLv2.1.txt")
+endif()
 if(LRR_PACKAGING AND APPLE AND NOT IOS)
   foreach(_lrr_lib IN LISTS LRR_BUNDLED_FFMPEG_LIBS)
     get_filename_component(_lrr_name "${_lrr_lib}" NAME)

@@ -36,6 +36,14 @@ jobs:
       - name: Bootstrap sparse miniwin
         run: tools/setup-miniwin.sh
 
+      # The FFmpeg the app bundles for the movies: the same minimal LGPL build
+      # as the macOS app, cross-compiled for the device (packaging/macos/ffmpeg).
+      - name: Build FFmpeg
+        env:
+          LRR_FFMPEG_PLATFORM: ios
+          IPHONEOS_DEPLOYMENT_TARGET: "14.0"
+        run: packaging/macos/ffmpeg/build.sh build "$RUNNER_TEMP/ffmpeg-ios"
+
       # SDL3 and iniparser are fetched by CMake at their pinned versions and
       # built static for the device. The tests are host executables, so they
       # are left out of a device build.
@@ -48,7 +56,8 @@ jobs:
             -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
             -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
             -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_TESTING=OFF
+            -DBUILD_TESTING=OFF \
+            -DLRR_FFMPEG_DIR="$RUNNER_TEMP/ffmpeg-ios"
 
       - name: Build
         env:
@@ -63,6 +72,10 @@ jobs:
           ls -la "$APP"
           test -f "$APP/Info.plist"
           test -f "$APP/AppIcon60x60@2x.png"
+          for lib in avformat avcodec avutil swscale; do
+            ls "$APP"/Frameworks/lib$lib.*.dylib
+          done
+          test -f "$APP/FFmpeg-COPYING.LGPLv2.1.txt"
           rm -rf ipa && mkdir -p ipa/Payload
           cp -R "$APP" ipa/Payload/
           (cd ipa && zip -qry ../LegoRR-unsigned.ipa Payload)
