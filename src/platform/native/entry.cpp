@@ -43,6 +43,10 @@
 #include <miniwin/miniwindevice.h>
 
 #include "platform/native/config.h"
+#ifdef IOS
+#include "gods98/files_native.h"
+#include "platform/native/ios/startup.h"
+#endif
 #ifdef __3DS__
 #include "platform/native/3ds/apthooks.h"
 #endif
@@ -141,6 +145,11 @@ int main(int argc, char** argv)
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_Init: %s", SDL_GetError());
         return 1;
     }
+#ifdef IOS
+    /* LegoRR.log in the app's folder in the Files app: an iPhone shows no
+     * console, and the game exits quietly when something is missing. */
+    IOS_StartLogFile();
+#endif
     SDL_Log("lrr-portable %s", LRR_VERSION);
     if (!LRR_LoadConfig(iniPath, dataPath)) {
         SDL_Quit();
@@ -150,6 +159,15 @@ int main(int argc, char** argv)
         SDL_Log("Game folder \"%s\" (--game)", gamePath);
         LRR_SetSetting(LRR_SETTING_DISKPATH, gamePath);
     }
+#ifdef IOS
+    /* Without the game's data the units exit at once and say nothing
+     * (gods98/files.c: the registry's message is a stub), which on an iPhone
+     * looks like an app that does nothing. Say so, and offer to copy it. */
+    if (!IOS_EnsureGameFiles(files_native_disk_path())) {
+        SDL_Quit();
+        return 0;
+    }
+#endif
 #ifdef __3DS__
     /* Sleep, the HOME menu and exit reach the game as its application
      * lifecycle (lifecycle.h). */

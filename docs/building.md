@@ -553,7 +553,12 @@ your own Apple ID. The bundle identifier is `LRR_IOS_BUNDLE_ID`
 (`io.github.robbert229.LegoRR`), and a sideloader may rewrite it. The app
 holds no game data. Copy your own `LegoRR0.wad`, `LegoRR1.wad` and `Data`
 folder into the app's folder in the Files app (the app turns on file
-sharing), then open it; `LegoRR.ini` and the saves are kept there too.
+sharing), then open it; `LegoRR.ini` and the saves are kept there too. If
+the game's data is not there, the app says so and offers a folder picker that
+copies it in (`src/platform/native/ios/startup.mm`, adapted from
+isle-portable's file picker); without that check the game would exit quietly.
+The app also writes `LegoRR.log` there, replaced on each launch, which is the
+place to look when something goes wrong.
 
 The default 3D device is SDL GPU on Metal (`ios/config.h`) and the touch
 gestures (`touch_gestures.h`) are on. The tests are host executables, so a device build

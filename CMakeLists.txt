@@ -17,6 +17,11 @@ endif()
 set(LRR_VERSION "${_lrr_version}" CACHE INTERNAL
   "The full version: project(VERSION) and the pre-release label")
 
+# iOS start-up help is Objective-C++ (src/platform/native/ios/startup.mm).
+if(IOS)
+  enable_language(OBJCXX)
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -405,7 +410,10 @@ if(NINTENDO_SWITCH)
   list(APPEND LRR_SEAM_SOURCES "${PLATFORM_DIR}/native/switch/config.cpp")
 endif()
 if(IOS)
-  list(APPEND LRR_SEAM_SOURCES "${PLATFORM_DIR}/native/ios/config.cpp")
+  list(APPEND LRR_SEAM_SOURCES "${PLATFORM_DIR}/native/ios/config.cpp"
+    "${PLATFORM_DIR}/native/ios/startup.mm")
+  set_source_files_properties("${PLATFORM_DIR}/native/ios/startup.mm"
+    PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 endif()
 if(ANDROID)
   list(APPEND LRR_SEAM_SOURCES "${PLATFORM_DIR}/native/android/config.cpp")
@@ -420,6 +428,10 @@ endif()
 add_library(seam_stubs STATIC ${LRR_SEAM_SOURCES})
 target_include_directories(seam_stubs PUBLIC ${SRC_ROOT})
 target_link_libraries(seam_stubs PUBLIC miniwin lrr_iniparser)
+if(IOS)
+  target_link_libraries(seam_stubs PUBLIC
+    "-framework Foundation" "-framework UIKit" "-framework UniformTypeIdentifiers")
+endif()
 if(EMSCRIPTEN)
   # The OPFS and fetch backends are WasmFS ones (emscripten/filesystem.cpp).
   target_link_options(seam_stubs PUBLIC "-sWASMFS=1" "-sFORCE_FILESYSTEM=1")
