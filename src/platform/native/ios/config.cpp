@@ -20,4 +20,11 @@ void IOS_SetupDefaultConfigOverrides(dictionary* p_dictionary)
     iniparser_set(p_dictionary, LRR_CONFIG_SAVEPATH, SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS));
     // The game data, which the user copies there the same way.
     iniparser_set(p_dictionary, LRR_CONFIG_DISKPATH, SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS));
+    // Full screen: an iOS window always fills the screen, and only the
+    // full-screen display mode gives miniwin the game's mode (640x480,
+    // widened to the screen's aspect) to fit in it. In the windowed mode the
+    // display takes the window's size, 852x393 on an iPhone 14 Pro, and the
+    // game's 640x480 picture is drawn at its own size in the corner and cut
+    // off at the screen's edges.
+    iniparser_set(p_dictionary, LRR_CONFIG_FULLSCREEN, "true");
 }
