@@ -477,7 +477,7 @@ the mouse and keys from finger events, in place of SDL's own mapping:
 | Drag | Left button held: selects, drags |
 | Hold still, then move | Moves the pointer without pressing, so tooltips show; lifting clicks nothing |
 | Two-finger drag | Scrolls the map: the pointer waits on the picture's edge, opposite the drag |
-| Pinch | Zooms (holds `-` or `=`), in the top view |
+| Pinch | Zooms in the top view: by mouse-wheel notches with the modern controls, by holding `-` or `=` with the original ones |
 | Two-finger twist | Turns the view (holds an arrow key), in the top view |
 | Two-finger tap | Space: the units' status bubbles, closing a briefing |
 | Three-finger tap | Opens or closes the on-screen keyboard |

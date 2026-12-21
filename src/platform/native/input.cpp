@@ -97,6 +97,7 @@ void Start()
          * ground under the pointer: the fingers' midpoint is the pointer. */
         settings.panDrag = LRR_GetControls() == LRR_CONTROLS_MODERN;
         settings.zoom = g_config.zoom;
+        settings.zoomWheel = LRR_GetControls() == LRR_CONTROLS_MODERN;
         settings.rotate = g_config.rotate;
         settings.twoFingerTap = g_config.twoFingerTap;
         settings.threeFingerKeyboard = g_config.threeFingerKeyboard;
@@ -248,6 +249,21 @@ void PushButton(const LRR_ButtonChange& change)
     g_touchButtons = change.down ? (g_touchButtons | bit) : (g_touchButtons & ~bit);
 }
 
+/* A pinch's zoom, as a turn of the mouse wheel at the pointer. */
+void PushWheel(float notches)
+{
+    SDL_Event event;
+    SDL_zero(event);
+    event.type = SDL_EVENT_MOUSE_WHEEL;
+    event.wheel.timestamp = SDL_GetTicksNS();
+    event.wheel.windowID = g_windowID;
+    event.wheel.which = SDL_TOUCH_MOUSEID;
+    event.wheel.y = notches;
+    event.wheel.direction = SDL_MOUSEWHEEL_NORMAL;
+    SDL_GetMouseState(&event.wheel.mouse_x, &event.wheel.mouse_y);
+    SDL_PushEvent(&event);
+}
+
 /* Focus lost: drop what is pending, and release the buttons the touch
  * layer holds, as SDL releases its keys. */
 void LoseFocus()
@@ -339,6 +355,9 @@ const bool* LRR_InputKeyboardState(int* numkeys)
         PushButton(change);
     }
     UpdateTextInput(out.toggleKeyboard);
+    if (out.wheel != 0.0f) {
+        PushWheel(out.wheel);
+    }
 
     int count = 0;
     const bool* state = SDL_GetKeyboardState(&count);

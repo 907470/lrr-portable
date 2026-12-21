@@ -269,8 +269,17 @@ void LRR_TouchGestures::TrackMulti()
     if (m_settings.scroll && dragged) {
         m_scrolling = true;
     }
-    if (m_settings.zoom && pinched) {
+    if (m_settings.zoom && pinched && !m_zooming) {
         m_zooming = true;
+        /* The pinch so far counts: the threshold only decides when it
+         * starts, not how far it went. */
+        if (m_settings.zoomWheel) {
+            m_wheel += m_logRatio * kZoomNotchesPerE;
+        }
+        else {
+            m_zoomMs += m_logRatio * kZoomMsPerE;
+        }
+        dlog = 0.0f;
     }
     if (m_settings.rotate && twisted) {
         m_rotating = true;
@@ -292,7 +301,10 @@ void LRR_TouchGestures::TrackMulti()
         m_scrollX -= dx * kScrollMsPerHeight;
         m_scrollY -= dy * kScrollMsPerHeight;
     }
-    if (m_zooming) {
+    if (m_zooming && m_settings.zoomWheel) {
+        m_wheel += dlog * kZoomNotchesPerE;
+    }
+    else if (m_zooming) {
         m_zoomMs += dlog * kZoomMsPerE;
     }
     if (m_rotating) {
@@ -360,7 +372,10 @@ void LRR_TouchGestures::Update(uint64_t ms, LRR_TouchOutput* out)
         }
     }
 
-    /* Zoom: = in for spread fingers, - out for pinched ones. */
+    /* Zoom: the wheel, or = in for spread fingers and - out for pinched
+     * ones. */
+    out->wheel = m_wheel;
+    m_wheel = 0.0f;
     if (m_zoomMs >= 1.0f) {
         out->keysHeld.push_back(SDL_SCANCODE_EQUALS);
     }
@@ -388,6 +403,7 @@ void LRR_TouchGestures::Reset()
     m_trackValid = false;
     m_scrollX = m_scrollY = 0.0f;
     m_zoomMs = 0.0f;
+    m_wheel = 0.0f;
     m_rotateMs = 0.0f;
     m_parked = false;
     m_panHeld = false;

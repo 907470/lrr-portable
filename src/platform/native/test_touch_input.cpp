@@ -489,6 +489,43 @@ static void test_pinch_zooms()
     CHECK(out.keyTaps.empty(), "zoom off: a pinch is still not a tap");
 }
 
+static void test_pinch_zooms_by_wheel()
+{
+    LRR_TouchSettings settings;
+    settings.zoomWheel = true;
+    LRR_TouchGestures touch(settings);
+    LRR_TouchOutput out;
+    touch.FingerDown(1, 0.4f, 0.5f, 1000);
+    touch.FingerDown(2, 0.6f, 0.5f, 1010);
+    touch.Update(1016, &out);
+    float total = 0.0f;
+    for (int step = 1; step <= 10; ++step) {
+        float d = 0.01f * (float)step;
+        touch.FingerMove(1, 0.4f - d, 0.5f, 1016 + step * 5);
+        touch.FingerMove(2, 0.6f + d, 0.5f, 1016 + step * 5);
+        touch.Update(1016 + step * 5, &out);
+        total += out.wheel;
+        CHECK(!Holds(out, SDL_SCANCODE_EQUALS), "wheel zoom: no key held");
+    }
+    /* The distance went from 0.2 to 0.4: ln 2 = 0.69, all of it counted. */
+    CHECK(total > 0.69f * LRR_TouchGestures::kZoomNotchesPerE * 0.95f &&
+              total < 0.69f * LRR_TouchGestures::kZoomNotchesPerE * 1.05f,
+          "wheel zoom: the whole spread is sent, positive for zoom in");
+    touch.Update(1200, &out);
+    CHECK(out.wheel == 0.0f, "wheel zoom: nothing owed after the fingers stop");
+
+    LRR_TouchGestures pinch(settings);
+    pinch.FingerDown(1, 0.3f, 0.5f, 1000);
+    pinch.FingerDown(2, 0.7f, 0.5f, 1010);
+    for (int step = 1; step <= 10; ++step) {
+        float d = 0.01f * (float)step;
+        pinch.FingerMove(1, 0.3f + d, 0.5f, 1016 + step * 5);
+        pinch.FingerMove(2, 0.7f - d, 0.5f, 1016 + step * 5);
+    }
+    pinch.Update(1080, &out);
+    CHECK(out.wheel < 0.0f, "wheel zoom: a pinch sends a negative wheel");
+}
+
 static void test_twist_turns()
 {
     LRR_TouchGestures touch;
@@ -548,6 +585,7 @@ int main(void)
     test_pan_ends_when_a_finger_lifts();
     test_pan_off_with_scroll_off();
     test_pinch_zooms();
+    test_pinch_zooms_by_wheel();
     test_twist_turns();
     test_drag_ignores_second_finger();
     return lrr_test_result("touch_input");

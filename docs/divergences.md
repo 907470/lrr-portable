@@ -301,7 +301,10 @@ instead of fitted with bars; see the next entry.
     turns the view. With the modern controls (`controls = modern`) the drag
     holds the middle button and moves the pointer with the fingers'
     midpoint, so the map follows the fingers; with the original controls
-    it parks the pointer on the screen's edge instead;
+    it parks the pointer on the screen's edge instead. A pinch with the
+    modern controls zooms by mouse-wheel notches in proportion to the
+    pinch, so the view keeps up with the fingers; with the original controls
+    it holds `-` or `=`;
   - a two-finger tap is Space;
   - a three-finger tap opens or closes the on-screen keyboard.
 

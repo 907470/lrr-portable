@@ -57,6 +57,9 @@ struct LRR_TouchSettings {
      * the pointer parked on the edge. */
     bool panDrag = false;
     bool zoom = true;
+    /* A pinch zooms by wheel notches (the modern controls) instead of
+     * holding - or =. */
+    bool zoomWheel = false;
     bool rotate = true;
     LRR_TouchTwoFingerTap twoFingerTap = LRR_TOUCH_TAP_SPACE;
     bool threeFingerKeyboard = true;
@@ -87,6 +90,8 @@ struct LRR_TouchOutput {
     std::vector<SDL_Scancode> keysHeld;
     /* Open the on-screen keyboard, or close it when it is open. */
     bool toggleKeyboard = false;
+    /* Mouse-wheel notches to send, positive away from the user (zoom in). */
+    float wheel = 0.0f;
 };
 
 class LRR_TouchGestures {
@@ -110,6 +115,10 @@ public:
     /* The time - or = is held for a pinch that changes the fingers'
      * distance by a factor of e. */
     static constexpr float kZoomMsPerE = 1000.0f;
+    /* The wheel notches sent for a pinch that changes the fingers'
+     * distance by a factor of e. A notch is a tenth of the zoom range, so
+     * doubling the distance goes about half of it. */
+    static constexpr float kZoomNotchesPerE = 8.0f;
     /* The time an arrow is held per radian of twist: the game turns the
      * view 0.02 radians per 40 ms frame of a held arrow, so the view turns
      * as far as the fingers do. */
@@ -195,6 +204,7 @@ private:
     float m_scrollX = 0.0f;
     float m_scrollY = 0.0f;
     float m_zoomMs = 0.0f;
+    float m_wheel = 0.0f;
     float m_rotateMs = 0.0f;
     bool m_parked = false;
     float m_restX = 0.0f;
