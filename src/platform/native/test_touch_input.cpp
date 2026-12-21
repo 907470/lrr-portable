@@ -357,6 +357,91 @@ static void test_two_finger_drag_scrolls()
     CHECK(out.cursor == LRR_TouchOutput::kCursorKeep, "two-finger drag: and stays");
 }
 
+/* The modern controls pan with a middle-button drag: the pointer follows
+ * the fingers' midpoint, and the button is let go when the fingers lift. */
+static void test_two_finger_drag_pans_with_middle_button()
+{
+    LRR_TouchSettings settings;
+    settings.panDrag = true;
+    LRR_TouchGestures touch(settings);
+    LRR_TouchOutput out;
+    touch.FingerDown(1, 0.4f, 0.5f, 1000);
+    touch.FingerDown(2, 0.6f, 0.5f, 1010);
+    touch.Update(1016, &out);
+    CHECK(out.buttons.empty() && out.cursor != LRR_TouchOutput::kCursorEdge, "pan: nothing before the drag");
+    /* Both fingers right by a fifth of the height. */
+    for (int step = 1; step <= 10; ++step) {
+        float d = 0.02f * (float)step;
+        touch.FingerMove(1, 0.4f + d, 0.5f, 1016 + step * 5);
+        touch.FingerMove(2, 0.6f + d, 0.5f, 1016 + step * 5);
+    }
+    touch.Update(1080, &out);
+    CHECK(out.buttons.size() == 1 && Is(out.buttons, 0, 2, true), "pan: the middle button goes down once");
+    CHECK(out.cursor == LRR_TouchOutput::kCursorAt && fabsf(out.x - 0.7f) < 0.001f && fabsf(out.y - 0.5f) < 0.001f,
+          "pan: the pointer is at the fingers' midpoint");
+    CHECK(out.keysHeld.empty(), "pan: no zoom or turn");
+
+    /* Moving on keeps the button down, and the pointer follows. */
+    touch.FingerMove(1, 0.65f, 0.55f, 1100);
+    touch.FingerMove(2, 0.85f, 0.55f, 1100);
+    touch.Update(1110, &out);
+    CHECK(out.buttons.empty(), "pan: the button stays down");
+    CHECK(out.cursor == LRR_TouchOutput::kCursorAt && fabsf(out.x - 0.75f) < 0.001f && fabsf(out.y - 0.55f) < 0.001f,
+          "pan: the pointer follows the midpoint");
+
+    /* Lifting the fingers lets go, once. */
+    touch.FingerUp(1, 0.65f, 0.55f, 1120, false);
+    touch.FingerUp(2, 0.85f, 0.55f, 1125, false);
+    touch.Update(1130, &out);
+    CHECK(out.buttons.size() == 1 && Is(out.buttons, 0, 2, false), "pan: the middle button goes up once");
+    CHECK(out.cursor != LRR_TouchOutput::kCursorEdge, "pan: no parked pointer");
+    touch.Update(1146, &out);
+    CHECK(out.buttons.empty() && out.cursor == LRR_TouchOutput::kCursorKeep, "pan: and stays still");
+}
+
+/* A finger lifted from a pan lets go too, though one finger is still down. */
+static void test_pan_ends_when_a_finger_lifts()
+{
+    LRR_TouchSettings settings;
+    settings.panDrag = true;
+    LRR_TouchGestures touch(settings);
+    LRR_TouchOutput out;
+    touch.FingerDown(1, 0.4f, 0.5f, 1000);
+    touch.FingerDown(2, 0.6f, 0.5f, 1010);
+    for (int step = 1; step <= 10; ++step) {
+        float d = 0.02f * (float)step;
+        touch.FingerMove(1, 0.4f + d, 0.5f, 1016 + step * 5);
+        touch.FingerMove(2, 0.6f + d, 0.5f, 1016 + step * 5);
+    }
+    touch.Update(1080, &out);
+    CHECK(Is(out.buttons, 0, 2, true), "pan: held");
+    touch.FingerUp(2, 0.8f, 0.5f, 1090, false);
+    touch.Update(1096, &out);
+    CHECK(out.buttons.size() == 1 && Is(out.buttons, 0, 2, false), "pan: a lifted finger lets go");
+    touch.FingerUp(1, 0.6f, 0.5f, 1100, false);
+    touch.Update(1112, &out);
+    CHECK(out.buttons.empty(), "pan: the last finger adds no second release");
+}
+
+/* With scrolling off, a two-finger drag pans nothing. */
+static void test_pan_off_with_scroll_off()
+{
+    LRR_TouchSettings settings;
+    settings.panDrag = true;
+    settings.scroll = false;
+    LRR_TouchGestures touch(settings);
+    LRR_TouchOutput out;
+    touch.FingerDown(1, 0.4f, 0.5f, 1000);
+    touch.FingerDown(2, 0.6f, 0.5f, 1010);
+    for (int step = 1; step <= 10; ++step) {
+        float d = 0.02f * (float)step;
+        touch.FingerMove(1, 0.4f + d, 0.5f, 1016 + step * 5);
+        touch.FingerMove(2, 0.6f + d, 0.5f, 1016 + step * 5);
+    }
+    touch.Update(1080, &out);
+    CHECK(out.buttons.empty(), "pan: scroll off holds no button");
+}
+
 static void test_pinch_zooms()
 {
     LRR_TouchGestures touch;
@@ -459,6 +544,9 @@ int main(void)
     test_slow_two_finger_touch_is_not_a_tap();
     test_three_finger_tap();
     test_two_finger_drag_scrolls();
+    test_two_finger_drag_pans_with_middle_button();
+    test_pan_ends_when_a_finger_lifts();
+    test_pan_off_with_scroll_off();
     test_pinch_zooms();
     test_twist_turns();
     test_drag_ignores_second_finger();

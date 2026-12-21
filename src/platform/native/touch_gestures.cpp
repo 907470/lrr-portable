@@ -196,6 +196,14 @@ void LRR_TouchGestures::LongPress()
     }
 }
 
+void LRR_TouchGestures::ReleasePan()
+{
+    if (m_panHeld) {
+        m_pending.buttons.push_back(LRR_ButtonChange{2, false});
+        m_panHeld = false;
+    }
+}
+
 void LRR_TouchGestures::StartMulti()
 {
     m_state = kMulti;
@@ -214,6 +222,7 @@ void LRR_TouchGestures::StartMulti()
 void LRR_TouchGestures::TrackMulti()
 {
     if (m_fingers.size() < 2) {
+        ReleasePan();
         return;
     }
     const Finger& a = m_fingers[0];
@@ -267,8 +276,19 @@ void LRR_TouchGestures::TrackMulti()
         m_rotating = true;
     }
 
-    /* The map follows the fingers: the view moves the other way. */
-    if (m_scrolling) {
+    /* The map follows the fingers. With the modern controls the middle
+     * button is held and the pointer goes with the fingers' midpoint, so
+     * the game moves the view by exactly as far as they moved. Otherwise
+     * the pointer is parked on the edge for a time in proportion to the
+     * drag, and the view moves the other way. */
+    if (m_scrolling && m_settings.panDrag) {
+        SetCursor(LRR_TouchOutput::kCursorAt, cx, cy);
+        if (!m_panHeld) {
+            m_pending.buttons.push_back(LRR_ButtonChange{2, true});
+            m_panHeld = true;
+        }
+    }
+    else if (m_scrolling) {
         m_scrollX -= dx * kScrollMsPerHeight;
         m_scrollY -= dy * kScrollMsPerHeight;
     }
@@ -282,6 +302,7 @@ void LRR_TouchGestures::TrackMulti()
 
 void LRR_TouchGestures::EndMulti(uint64_t ms, bool canceled)
 {
+    ReleasePan();
     if (!m_moved && !canceled && ms - m_downMs <= kMultiTapMs) {
         if (m_maxFingers >= 3) {
             if (m_settings.threeFingerKeyboard) {
@@ -369,5 +390,6 @@ void LRR_TouchGestures::Reset()
     m_zoomMs = 0.0f;
     m_rotateMs = 0.0f;
     m_parked = false;
+    m_panHeld = false;
     m_pending = LRR_TouchOutput();
 }

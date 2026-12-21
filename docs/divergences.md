@@ -298,7 +298,10 @@ instead of fitted with bars; see the next entry.
   - holding a finger still moves the pointer without clicking, so
     tooltips show;
   - a two-finger drag scrolls the map, a pinch zooms, and a two-finger twist
-    turns the view;
+    turns the view. With the modern controls (`controls = modern`) the drag
+    holds the middle button and moves the pointer with the fingers'
+    midpoint, so the map follows the fingers; with the original controls
+    it parks the pointer on the screen's edge instead;
   - a two-finger tap is Space;
   - a three-finger tap opens or closes the on-screen keyboard.
 

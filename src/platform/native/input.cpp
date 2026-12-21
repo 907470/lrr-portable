@@ -93,6 +93,9 @@ void Start()
         LRR_TouchSettings settings;
         settings.longPressHover = g_config.longPressHover;
         settings.scroll = g_config.scroll;
+        /* The modern controls pan with a middle-button drag, which keeps the
+         * ground under the pointer: the fingers' midpoint is the pointer. */
+        settings.panDrag = LRR_GetControls() == LRR_CONTROLS_MODERN;
         settings.zoom = g_config.zoom;
         settings.rotate = g_config.rotate;
         settings.twoFingerTap = g_config.twoFingerTap;

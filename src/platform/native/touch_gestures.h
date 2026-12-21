@@ -17,11 +17,15 @@
  * - The right button is the left button: without -dualmouse, Main.c's
  *   window procedure sets both buttons' words for either button. So no
  *   gesture is spent on it unless the player asks for one (two-finger tap).
- * - The map scrolls only while the pointer is within MouseScrollBorder
- *   (Lego.cfg, 5 pixels) of the picture's edge, towards the point under
- *   the pointer. A two-finger drag parks the pointer on the edge, on the
- *   side opposite the drag, for a time in proportion to the drag's length,
- *   so the map follows the fingers.
+ * - With tweaks:controls = modern, a middle-button drag pans the map and
+ *   keeps the ground under the pointer where it was grabbed. A two-finger
+ *   drag holds the middle button and moves the pointer with the fingers'
+ *   midpoint, so the map follows the fingers as they move.
+ * - Otherwise the map scrolls only while the pointer is within
+ *   MouseScrollBorder (Lego.cfg, 5 pixels) of the picture's edge, towards
+ *   the point under the pointer. A two-finger drag then parks the pointer
+ *   on the edge, on the side opposite the drag, for a time in proportion to
+ *   the drag's length, so the map follows the fingers.
  * - In the top view, - and = zoom out and in, and the left and right arrows
  *   turn the view. A pinch holds - or = for a time in proportion to the
  *   pinch, and a two-finger twist holds an arrow.
@@ -49,6 +53,9 @@
 struct LRR_TouchSettings {
     bool longPressHover = true;
     bool scroll = true;
+    /* The scroll is a middle-button drag (the modern controls) instead of
+     * the pointer parked on the edge. */
+    bool panDrag = false;
     bool zoom = true;
     bool rotate = true;
     LRR_TouchTwoFingerTap twoFingerTap = LRR_TOUCH_TAP_SPACE;
@@ -155,6 +162,8 @@ private:
     void TrackMulti();
     void EndMulti(uint64_t ms, bool canceled);
     void SetCursor(LRR_TouchOutput::Cursor cursor, float x, float y);
+    /* Lets go of the middle button a two-finger pan holds. */
+    void ReleasePan();
 
     LRR_TouchSettings m_settings;
     std::vector<Finger> m_fingers;
@@ -176,6 +185,8 @@ private:
     float m_angle = 0.0f;
     bool m_moved = false;
     bool m_scrolling = false;
+    /* The middle button is down for a two-finger pan (m_settings.panDrag). */
+    bool m_panHeld = false;
     bool m_zooming = false;
     bool m_rotating = false;
 
