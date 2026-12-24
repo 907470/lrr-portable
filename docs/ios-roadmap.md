@@ -19,32 +19,30 @@ anything you can see, tried on a phone.
 - [x] Original `.avi` movies through a bundled FFmpeg
 - [x] Manic Miners unpacking tool (Pak Tool): sounds to `.ogg`, textures to `.png`
 - [x] The `MM` asset folder layout
-- [x] Replacement MP4 movies, built (not yet seen running on a device)
+- [x] Replacement MP4 movies, tried on an iPhone 14 Pro and working
 
 ## Next
 
-1. **Try the MP4 movies on a phone.** Put the Manic Miners MP4s, renamed as in
-   [ios-changes.md](ios-changes.md), beside the AVIs and watch `mbats` first.
-2. **Inventory the interface.** List every panel, button and menu the game
+1. **Inventory the interface.** List every panel, button and menu the game
    draws, from `Panels640x480` and `Buttons640x480` in `Lego.cfg`, and mark
    which need a mobile layout.
-3. **Scalable text.** The fonts are bitmap sheets (`FONT5_HI`, `ToolTipFont`,
+2. **Scalable text.** The fonts are bitmap sheets (`FONT5_HI`, `ToolTipFont`,
    `MBriefFONT` and the rest). The original typeface will be supplied, then the
    text is drawn at any size instead of from the bitmaps.
 
 ## Later
 
-4. **Asset pipeline.** Load converted Manic Miners textures (button sets with
+3. **Asset pipeline.** Load converted Manic Miners textures (button sets with
    their normal, `H` and `P` variants, radar icons, panels) in place of the
    baked bitmaps, in a way that works without them.
-5. **A layout engine for the HUD.** The widescreen margin hook,
+4. **A layout engine for the HUD.** The widescreen margin hook,
    `directdraw_widescreen_margin`, is the starting point: panels placed by
    screen size, with safe-area insets.
-6. **Full-screen pages.** Worker menu, build and vehicle pickers, priorities
+5. **Full-screen pages.** Worker menu, build and vehicle pickers, priorities
    and the objective prompt as pages that cover the screen and slide in.
-7. **A setting, and docs.** Choose mobile or original layout in `LegoRR.ini`
+6. **A setting, and docs.** Choose mobile or original layout in `LegoRR.ini`
    and the app; document both.
-8. **Android**, once the iOS layout is settled.
+7. **Android**, once the iOS layout is settled.
 
 ## Not planned
 

@@ -90,8 +90,8 @@ is made from `packaging/icons/logo-1024.png` by
 
 ## Known limits
 
-- The iOS build has been tried on an iPhone 14 Pro only. The MP4 player has
-  been built but not yet run on a device.
+- The iOS build has been tried on an iPhone 14 Pro only. The MP4 player works
+  there with the Manic Miners cutscenes.
 - Menu animations (`.flh` files and the small menu `.avi` files) are not
   touched by the MP4 change.
 - The game's own HUD and menus are still the original bitmaps; see the
