@@ -511,7 +511,7 @@ Each one is marked `// [library:<area>]` at its call site (ADR 0007).
 | Audio | DirectSound, DirectSound 3D, winmm mixer | SDL3 audio streams |
 | CD music | MCI cdaudio | track files through miniaudio |
 | Time | winmm | `SDL_GetTicks` |
-| Video | DirectShow, AVIFile | FFmpeg |
+| Video | DirectShow, AVIFile | FFmpeg; AVFoundation for MP4 on iOS |
 | Keyboard | DirectInput | SDL keyboard state through a scancode to `DIK_*` table |
 | Filesystem | Windows paths | host paths, case-insensitive, `SDL_IOStream`, `SDL_GlobDirectory` |
 | Config | registry, Mode Selection dialog | iniparser (`LegoRR.ini`) |
@@ -526,3 +526,23 @@ Known small differences in substitutions meant to behave the same:
 - `entry.cpp` builds the Windows command line from `argv`, so the original's
   flags (`-best`, `-window`, `-nosound`, `-debug`, ...) work unchanged.
 - `crt/vc5names.h` keeps the VC5 `rand`/`srand`, so random sequences match.
+
+## 4. Replacement movies (`[divergence:mp4-movies]`)
+
+`movie_load` plays an MP4 in place of a movie when one exists, so the Manic
+Miners cutscenes can stand in for the original's AVI files. It looks for
+`<name>.mp4` beside the movie, then in `MM\media\movies\<name>.mp4`, then in
+`Data\MM\media\movies\<name>.mp4`. With none, or when the MP4 will not
+open (no decoder for it), the original AVI plays, or the CD's, as before.
+
+On iOS the MP4 is decoded by AVFoundation (`library/video_avfoundation.mm`):
+H.264 video and AAC audio, which the minimal FFmpeg build does not carry.
+Other platforms need an FFmpeg build with those decoders.
+
+The pairs, by original name, with the Manic Miners file: `intro` (INTRO),
+`mbats` (BATS), `slugs1` to `slugs3` (SLUGS1 to SLUGS3), `landslid` (SLIDE),
+`waterfal` (WATER), `rock1`/`rock2`, `outro1`/`outro2`,
+`lavajug1`/`lavajug2` and `lavacha1`/`lavacha2` (same names, upper case,
+LAVACH1 and LAVACH2 for the last pair). The game's checks that a movie
+exists (`file_exists` on the original name) are unchanged, so the AVI stays
+beside the MP4.

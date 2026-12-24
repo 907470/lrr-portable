@@ -18,10 +18,16 @@ struct VideoFile {
     bool hasFrame;
 };
 static VideoFile stream;
+static std::string lastOpened;
 
 extern "C" VideoFile* __wrap_video_open(const char* path, int withAudio)
 {
-    if (!withAudio || std::filesystem::path(path).filename() != "movie.avi") return nullptr;
+    const std::string name = std::filesystem::path(path).filename().string();
+    lastOpened = name;
+    /* "broken.mp4" is a replacement that no decoder opens. */
+    if (!withAudio || (name != "movie.avi" && name != "replaced.mp4" && name != "fallback.avi" &&
+                       name != "inmm.mp4"))
+        return nullptr;
     stream = {false, true};
     return &stream;
 }
@@ -98,12 +104,43 @@ static void check_movie()
     movie_free(movie);
 }
 
+/* [divergence:mp4-movies] A replacement MP4 plays instead of the AVI; one that does not open
+ * leaves the AVI to play; one under MM/media/movies is found too. */
+static void check_mp4_movies()
+{
+    G98CMovie* replaced = movie_load("replaced.avi");
+    if (CHECK(replaced != nullptr, "the movie with an MP4 opens")) {
+        CHECK_EQ(lastOpened, std::string("replaced.mp4"));
+        movie_free(replaced);
+    }
+    G98CMovie* fallback = movie_load("fallback.avi");
+    if (CHECK(fallback != nullptr, "the movie whose MP4 does not open still opens")) {
+        CHECK_EQ(lastOpened, std::string("fallback.avi"));
+        unsigned int width = 0, height = 0;
+        movie_get_size(fallback, &width, &height);
+        CHECK_EQ(width, 4u);
+        movie_free(fallback);
+    }
+    G98CMovie* inMM = movie_load("inmm.avi");
+    if (CHECK(inMM != nullptr, "the movie with an MP4 under MM/media/movies opens")) {
+        CHECK_EQ(lastOpened, std::string("inmm.mp4"));
+        movie_free(inMM);
+    }
+}
+
 int main()
 {
     if (!CHECK(fixture_enter("movie_unit_fixture") && fixture_mkdir("Data"), "create movie fixture"))
         return lrr_test_result();
     std::ofstream("Data/movie.avi", std::ios::binary).put('x');
     std::ofstream("Data/rejected.avi", std::ios::binary).put('x');
+    std::ofstream("Data/replaced.avi", std::ios::binary).put('x');
+    std::ofstream("Data/replaced.mp4", std::ios::binary).put('x');
+    std::ofstream("Data/fallback.avi", std::ios::binary).put('x');
+    std::ofstream("Data/fallback.mp4", std::ios::binary).put('x');
+    std::ofstream("Data/inmm.avi", std::ios::binary).put('x');
+    std::filesystem::create_directories("Data/MM/media/movies");
+    std::ofstream("Data/MM/media/movies/inmm.mp4", std::ios::binary).put('x');
     file_initialise("movie_unit_fixture", 0, "");
 
     IDirectDraw* draw = nullptr;
@@ -125,6 +162,7 @@ int main()
         fill.dwSize = sizeof(fill);
         CHECK_EQ(target->Blt(nullptr, nullptr, nullptr, DDBLT_COLORFILL, &fill), DD_OK);
         check_movie();
+        check_mp4_movies();
 
         G98CMovie* rejected = movie_load("rejected.avi");
         if (CHECK(rejected != nullptr, "existing file gives a movie object even if decoding fails")) {

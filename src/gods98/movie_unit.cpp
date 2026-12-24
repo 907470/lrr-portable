@@ -220,15 +220,73 @@ unsigned int G98CMovie::GetDuration()
 
 extern "C" {
 
+/* [divergence:mp4-movies] PORT-ONLY: finds an MP4 that replaces the movie
+ * `fName`, beside the movie (same name, .mp4) or in MM\\media\\movies (also under
+ * Data), where
+ * the Manic Miners cutscenes are kept under the original names. Returns
+ * whether one exists, and its name (as the filesystem resolves it) in `out`. */
+static bool movie_find_mp4(const char* fName, char* out, size_t outSize)
+{
+    char candidate[MOVIE_MAX_PATH];
+    const char* dot = strrchr(fName, '.');
+    const char* slash = strrchr(fName, '\\');
+    const char* slash2 = strrchr(fName, '/');
+    size_t stem;
+    size_t baseStart;
+    int pass;
+
+    if (slash2 && (!slash || slash2 > slash)) slash = slash2;
+    baseStart = slash ? (size_t)(slash - fName) + 1 : 0;
+    stem = (dot && dot >= fName + baseStart) ? (size_t)(dot - fName) : strlen(fName);
+
+    for (pass = 0; pass < 3; pass++) {
+        int n;
+        if (pass == 0) {
+            n = snprintf(candidate, sizeof(candidate), "%.*s.mp4", (int)stem, fName);
+        } else {
+            n = snprintf(candidate, sizeof(candidate), "%sMM\\media\\movies\\%.*s.mp4",
+                         pass == 1 ? "" : "Data\\", (int)(stem - baseStart),
+                         fName + baseStart);
+        }
+        if (n > 0 && (size_t)n < sizeof(candidate)) {
+            const char* resolved = file_verify_filename(candidate);
+            FILE* fp = resolved ? files_native_fopen(resolved, "r") : NULL; // [library:filesystem]
+            if (fp) {
+                fclose(fp);
+                snprintf(out, outSize, "%s", resolved);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 // FUNCTION: LEGORR 0x00472560
 G98CMovie* movie_load(const char* fName)
 {
-    const char* fullName = file_verify_filename(fName);
+    const char* fullName;
     G98CMovie* mov = NULL;
     IDirectDraw4* ddraw = NULL;
     IDirectDrawSurface4* surf = NULL;
     char cdName[512];
+    char mp4Name[MOVIE_MAX_PATH];
     FILE* fp;
+
+    /* [divergence:mp4-movies] A replacement MP4 plays instead of the movie
+     * when it opens; one that does not (no decoder for it) leaves the
+     * original to play. */
+    if (movie_find_mp4(fName, mp4Name, sizeof(mp4Name))) {
+        renderer_global_dword_get()->QueryInterface(IID_IDirectDraw4, (void**)&ddraw); // [library:video]
+        render_surface_secondary_get()->QueryInterface(IID_IDirectDrawSurface4, (void**)&surf); // [library:video]
+        mov = new G98CMovie(mp4Name, surf, ddraw);
+        if (mov->m_amStream) return mov;
+        delete mov;
+        mov = NULL;
+        ddraw = NULL;
+        surf = NULL;
+    }
+
+    fullName = file_verify_filename(fName);
 
     /* The original asks for the IDirectDraw2 and IDirectDrawSurface3 that
      * DirectShow takes; the video substitution draws through the DirectDraw

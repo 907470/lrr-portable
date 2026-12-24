@@ -388,6 +388,16 @@ endif()
 if(NOT NINTENDO_3DS)
   target_link_libraries(library PUBLIC ${CMAKE_DL_LIBS})
 endif()
+# iOS plays MP4 (H.264, AAC) with AVFoundation, which the minimal FFmpeg build
+# cannot decode (library/video_avfoundation.h).
+if(IOS AND LRR_MOVIES)
+  target_sources(library PRIVATE "${SRC_ROOT}/library/video_avfoundation.mm")
+  set_source_files_properties("${SRC_ROOT}/library/video_avfoundation.mm"
+    PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+  target_compile_definitions(library PRIVATE LRR_AVFOUNDATION=1)
+  target_link_libraries(library PUBLIC "-framework Foundation"
+    "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo")
+endif()
 target_link_libraries(library PUBLIC miniwin SDL3::SDL3)
 if(UNIX)
   target_link_libraries(library PUBLIC m)

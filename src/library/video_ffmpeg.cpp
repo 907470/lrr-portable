@@ -21,6 +21,9 @@
  * formats) are looked up by name. Audio parameters come from the codec
  * context's AVOptions ("ar", "ch_layout"). */
 #include "video_ffmpeg.h"
+#ifdef LRR_AVFOUNDATION
+#include "video_avfoundation.h"
+#endif
 
 #include <SDL3/SDL.h>
 
@@ -381,6 +384,7 @@ int PixelFormat(unsigned int bitCount, uint32_t red, uint32_t green,
 } /* namespace */
 
 struct VideoFile {
+    uint32_t magic;        /* 0: tells it from an AvVideo (video_avfoundation.h) */
     void* format;          /* AVFormatContext */
     int videoIndex;
     void* videoCodec;      /* AVCodecContext */
@@ -607,15 +611,31 @@ void StartAudio(VideoFile* video)
 
 } /* namespace */
 
+
+#ifdef LRR_AVFOUNDATION
+#define AV_DISPATCH(call) do { if (avvideo_is(video)) { call; } } while (0)
+#define AV_RETURN(call) do { if (avvideo_is(video)) return call; } while (0)
+#else
+#define AV_DISPATCH(call) do { } while (0)
+#define AV_RETURN(call) do { } while (0)
+#endif
+
 extern "C" {
 
 int video_available(void)
 {
+#ifdef LRR_AVFOUNDATION
+    return 1; /* AVFoundation is always there */
+#else
     return BindLibraries() ? 1 : 0;
+#endif
 }
 
 VideoFile* video_open(const char* path, int withAudio)
 {
+#ifdef LRR_AVFOUNDATION
+    if (path && avvideo_handles(path)) return (VideoFile*)avvideo_open(path, withAudio);
+#endif
     if (!path || !*path || !BindLibraries()) return NULL;
 
     VideoFile* video = (VideoFile*)calloc(1, sizeof(VideoFile));
@@ -687,6 +707,9 @@ VideoFile* video_open(const char* path, int withAudio)
 void video_close(VideoFile* video)
 {
     if (!video) return;
+#ifdef LRR_AVFOUNDATION
+    if (avvideo_is(video)) { avvideo_close((AvVideo*)video); return; }
+#endif
     if (video->audio) SDL_DestroyAudioStream(video->audio);
     if (video->audioInit) SDL_QuitSubSystem(SDL_INIT_AUDIO);
     if (video->scaler) lib.sws_freeContext(video->scaler);
@@ -704,23 +727,27 @@ void video_close(VideoFile* video)
 
 void video_get_size(VideoFile* video, unsigned int* width, unsigned int* height)
 {
+    AV_DISPATCH(avvideo_get_size((AvVideo*)video, width, height); return);
     *width = video->width;
     *height = video->height;
 }
 
 void video_get_rate(VideoFile* video, unsigned int* rate, unsigned int* scale)
 {
+    AV_DISPATCH(avvideo_get_rate((AvVideo*)video, rate, scale); return);
     *rate = (unsigned int)video->rate.num;
     *scale = (unsigned int)video->rate.den;
 }
 
 unsigned int video_get_frame_count(VideoFile* video)
 {
+    AV_RETURN(avvideo_get_frame_count((AvVideo*)video));
     return video->frameCount;
 }
 
 unsigned int video_get_duration(VideoFile* video)
 {
+    AV_RETURN(avvideo_get_duration((AvVideo*)video));
     if (!video->frameCount) return 0xffffffffu;
     return (unsigned int)((uint64_t)video->frameCount * 1000u *
                           (unsigned int)video->rate.den /
@@ -729,6 +756,7 @@ unsigned int video_get_duration(VideoFile* video)
 
 void video_start(VideoFile* video)
 {
+    AV_DISPATCH(avvideo_start((AvVideo*)video); return);
     if (video->started) return;
     video->started = true;
     StartAudio(video);
@@ -739,6 +767,8 @@ int video_update(VideoFile* video, void* pixels, long pitch,
                  unsigned int bitCount, uint32_t redMask, uint32_t greenMask,
                  uint32_t blueMask)
 {
+    AV_RETURN(avvideo_update((AvVideo*)video, pixels, pitch, bitCount, redMask,
+                             greenMask, blueMask));
     int format = PixelFormat(bitCount, redMask, greenMask, blueMask);
     if (format < 0) return 0;
     if (!video->started) video_start(video);
@@ -765,6 +795,9 @@ const void* video_get_frame_dib(VideoFile* video, unsigned int index,
                                 unsigned int bitCount, uint32_t redMask,
                                 uint32_t greenMask, uint32_t blueMask)
 {
+#ifdef LRR_AVFOUNDATION
+    if (avvideo_is(video)) return NULL; /* the frame-indexed path is AVI-only */
+#endif
     int format = PixelFormat(bitCount, redMask, greenMask, blueMask);
     if (format < 0) return NULL;
     if (video->dib && video->dibIndex == index && video->dibFormat == format) {
