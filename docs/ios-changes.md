@@ -1,0 +1,98 @@
+# iOS port: what changed and why
+
+[Project overview](../README.md) · [Roadmap](ios-roadmap.md) · [Build and run](building.md#ios) · [Divergences](divergences.md)
+
+This is the log of the iPhone and iPad work on the `ios-port` branch of
+[907470/lrr-portable](https://github.com/907470/lrr-portable), newest first
+inside each group. Commits follow Conventional Commits; the short hashes are
+the real ones.
+
+## Getting it onto a phone
+
+1. Run the **ios** workflow (Actions tab, or push to `ios-port`). It builds
+   `LegoRR.app` on a Mac runner and uploads an unsigned `.ipa`.
+2. Sign and install the `.ipa` with your own signer. If the folder picker will
+   not open, sign with the signer's "fix file picker" option; the game needs
+   it to choose the game data folder.
+3. Start the app and pick the folder that holds the **installed** game (the
+   one with `LegoRR0.wad` and `LegoRR1.wad` and `Data`), not a disc image.
+4. The app writes a log file and says on screen when the game data is
+   missing.
+
+## Touch and screen
+
+| Commit | Change |
+|---|---|
+| `5666565` | A pinch zooms by wheel notches, so zoom keeps up with the fingers instead of feeling sluggish. |
+| `8cace32` | Two fingers pan with a middle-button drag instead of parking the pointer, which made the pointer jump. |
+| `955c287` | The picture is fitted inside the screen's safe area (rounded corners, home bar). Done as `patches/miniwin/0053`. |
+| `a1551d3` | The game runs full screen on iOS, so the picture is fitted to the display and nothing is clipped. |
+
+## Building and packaging
+
+| Commit | Change |
+|---|---|
+| `5efda16` | `LegoRR.app` and an unsigned IPA for iPhone and iPad, following isle-portable's iOS port. |
+| `b382bd0` | A minimal LGPL FFmpeg is bundled so the original `.avi` movies play. |
+| `ccb3eb3`, `fa3aa3e` | Fixes the FFmpeg build needed (no assembly) and an Objective-C declaration scope. |
+| `f7eac62` | The app says when the game data is missing and keeps a log file. |
+| `9c4bcbe` | The miniwin pin is back on its upstream commit. An earlier commit had moved it to a commit that only existed on one machine, which made the CI bootstrap fail. |
+
+## Movies
+
+`b3f8b23` lets a replacement MP4 play in place of an original movie
+([divergence `mp4-movies`](divergences.md)):
+
+- `movie_load` looks for `<name>.mp4` beside the movie, then in
+  `MM/media/movies/`, then in `Data/MM/media/movies/`. With none, or an MP4
+  that will not open, the original plays.
+- On iOS the MP4 is decoded by AVFoundation (`src/library/video_avfoundation.mm`):
+  H.264 video and AAC audio, which the minimal FFmpeg build cannot decode.
+- Keep the original `.avi` beside the MP4: the game checks that the original
+  exists before it plays a movie.
+
+The Manic Miners cutscenes pair with the original movies like this (rename the
+MP4 to the original name):
+
+| Manic Miners | Original | | Manic Miners | Original |
+|---|---|---|---|---|
+| INTRO | `intro` | | ROCK1, ROCK2 | `rock1`, `rock2` |
+| BATS | `mbats` | | OUTRO1, OUTRO2 | `outro1`, `outro2` |
+| SLUGS1 to 3 | `slugs1` to `slugs3` | | LAVAJUG1, 2 | `lavajug1`, `lavajug2` |
+| SLIDE | `landslid` | | LAVACH1, 2 | `lavacha1`, `lavacha2` |
+| WATER | `waterfal` | | | |
+
+## Manic Miners assets
+
+The Manic Miners team gave permission to use its textures, videos and sounds.
+The assets are **not** in this repository and not in the app; you add them to
+the app's folder yourself. They are unpacked on the phone by
+[Pak Tool](https://github.com/907470/pak-tool-ios), which reads the game's
+Unreal `.pak` file and writes an `MM` folder:
+
+```
+MM/textures/   PNG pictures (DXT1, DXT5, BC5, grayscale and BGRA textures)
+MM/sound/      Ogg Vorbis, or WAV when the audio is plain PCM
+MM/meshes/     3D models (raw Unreal files for now)
+MM/media/movies/   the MP4 cutscenes, renamed as in the table above
+MM/raw/        everything else, and Unreal files with no picture or audio
+```
+
+lrr-portable already loads `.ogg` sounds, so converted sounds can be used as
+they are.
+
+## Logo
+
+The drill logo is `docs/images/logo.png` for this README, and the iOS app icon
+is made from `packaging/icons/logo-1024.png` by
+`packaging/icons/ios-from-logo.py` (Pillow). The desktop icons still come from
+`packaging/icons/regenerate.py` and the original SVG.
+
+## Known limits
+
+- The iOS build has been tried on an iPhone 14 Pro only. The MP4 player has
+  been built but not yet run on a device.
+- Menu animations (`.flh` files and the small menu `.avi` files) are not
+  touched by the MP4 change.
+- The game's own HUD and menus are still the original bitmaps; see the
+  [roadmap](ios-roadmap.md).

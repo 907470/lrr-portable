@@ -1,6 +1,12 @@
+<p align="center"><img src="docs/images/logo.png" alt="The lrr-portable drill logo" width="160"></p>
+
 # lrr-portable
 
 **LEGO Rock Raiders (1999), rebuilt to run natively on modern computers.**
+
+> **iPhone and iPad:** this branch builds an iOS app. What changed:
+> [docs/ios-changes.md](docs/ios-changes.md). Where it is going:
+> [docs/ios-roadmap.md](docs/ios-roadmap.md).
 
 As a young child, I remember drilling through rock walls, hunting for Energy
 Crystals, and yelling at Rock Raiders who walked straight past the ore I told
