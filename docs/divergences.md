@@ -578,7 +578,9 @@ are drawn in (see Widescreen). A replacement MP4 that is wider than 4:3
 own shape instead: `directdraw_movie_fit` (`gods98/directdraw.c`) drops the
 frame for the movie, works out the largest rectangle of the movie's shape
 that fits the whole display, centred, and the movie draws there with black
-around it (`directdraw_movie_clear` each frame). The frame comes back when the
+around it (`directdraw_movie_clear` each frame). A movie draws on the back
+buffer it was loaded with, which was the frame, so `movie_retarget` points it
+at the screen's back buffer too. The frame comes back when the
 movie ends. A 4:3 or narrower movie, including every original AVI, is drawn
 as before. Used by `front_play_movie` and `lego_play_movie`.
 

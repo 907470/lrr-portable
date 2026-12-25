@@ -23,6 +23,11 @@ unsigned int movie_get_duration(struct G98CMovie* mov);        /* 004726c0 */
 int movie_update(struct G98CMovie* mov, float speed,
                  struct RECT* destRect);                    /* 004726d0 */
 void movie_free(struct G98CMovie* mov);                        /* 004726f0 */
+/* [divergence:movie-aspect] PORT-ONLY: draw on the back buffer as it is now.
+ * A movie draws on the back buffer it was loaded with; when a wide movie
+ * drops the 4:3 frame (directdraw_movie_fit), that buffer is no longer the
+ * one shown. */
+void movie_retarget(struct G98CMovie* mov);
 
 #ifdef __cplusplus
 }

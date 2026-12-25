@@ -6406,6 +6406,7 @@ void lego_play_movie(const char* fName, const float* screenPt)
 
                 movie_get_size(mov, &width, &height);
                 fitted = directdraw_movie_fit(width, height, (struct RECT*)&rect);
+                if (fitted) movie_retarget(mov); // the frame is gone: draw on the screen's back buffer
             }
             /* PORT-ONLY: a close request ends the movie, as in
              * front_play_movie. */

@@ -3530,6 +3530,7 @@ void front_play_movie(struct G98CMovie* movie, int skippable)
     /* [divergence:movie-aspect] A movie wider than 4:3 keeps its shape. */
     movie_get_size(movie, &movieWidth, &movieHeight);
     fitted = directdraw_movie_fit(movieWidth, movieHeight, (struct RECT*)&rect);
+    if (fitted) movie_retarget(movie); // the frame is gone: draw on the screen's back buffer
     timer = 0.0f;
     if (movie_update(movie, 1.0f, (struct RECT*)&rect)) {
         while (1) {

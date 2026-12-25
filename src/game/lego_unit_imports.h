@@ -1657,6 +1657,7 @@ void movie_get_size(struct G98CMovie* mov, unsigned int* width,
                     unsigned int* height);                      /* 00472670 */
 int movie_update(struct G98CMovie* mov, float speed,
                  struct RECT* destRect);                     /* 004726d0 */
+void movie_retarget(struct G98CMovie* mov); /* [divergence:movie-aspect] PORT-ONLY */
 /* G98 Main.c (frameloop.hpp). */
 void main_loop_frame_pump(int draw_projection_overlay);         /* 00477f30 */
 /* DirectDraw_ReturnFrontBuffer (0047cc20, directdraw.h). */

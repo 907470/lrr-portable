@@ -322,6 +322,18 @@ void movie_get_size(G98CMovie* mov, unsigned int* width,
     *height = desc.dwHeight;
 }
 
+/* [divergence:movie-aspect] PORT-ONLY: see movie_unit.h. */
+void movie_retarget(G98CMovie* mov)
+{
+    IDirectDrawSurface4* surf = NULL;
+
+    if (!mov) return;
+    render_surface_secondary_get()->QueryInterface(IID_IDirectDrawSurface4, (void**)&surf); // [library:video]
+    if (!surf) return;
+    if (mov->m_destSurf) mov->m_destSurf->Release();
+    mov->m_destSurf = surf;
+}
+
 // FUNCTION: LEGORR 0x004726c0
 unsigned int movie_get_duration(G98CMovie* mov)
 {
