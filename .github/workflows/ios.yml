@@ -20,70 +20,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ios:
-    name: iOS (arm64, unsigned IPA)
-    runs-on: macos-latest
-    timeout-minutes: 60
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-        with:
-          submodules: false
+  # GitHub's free Mac runners are often all busy, and a job that waits too long
+  # is cancelled with no steps run. When that happens the build is tried again,
+  # up to four attempts in all, one after the other. A build that started and
+  # then failed is never retried, and nothing here re-triggers itself.
+  try1:
+    uses: ./.github/workflows/ios-build.yml
 
-      - name: Install build tools
-        run: brew install ninja
+  try2:
+    needs: try1
+    if: ${{ !cancelled() && needs.try1.outputs.started != 'true' }}
+    uses: ./.github/workflows/ios-build.yml
 
-      - name: Bootstrap sparse miniwin
-        run: tools/setup-miniwin.sh
+  try3:
+    needs: try2
+    if: ${{ !cancelled() && needs.try2.result != 'skipped' && needs.try2.outputs.started != 'true' }}
+    uses: ./.github/workflows/ios-build.yml
 
-      # The FFmpeg the app bundles for the movies: the same minimal LGPL build
-      # as the macOS app, cross-compiled for the device (packaging/macos/ffmpeg).
-      - name: Build FFmpeg
-        env:
-          LRR_FFMPEG_PLATFORM: ios
-          IPHONEOS_DEPLOYMENT_TARGET: "14.0"
-        run: packaging/macos/ffmpeg/build.sh build "$RUNNER_TEMP/ffmpeg-ios"
-
-      # SDL3 and iniparser are fetched by CMake at their pinned versions and
-      # built static for the device. The tests are host executables, so they
-      # are left out of a device build.
-      - name: Configure
-        run: |
-          cmake -S . -B build-ios -G Ninja \
-            -DCMAKE_SYSTEM_NAME=iOS \
-            -DCMAKE_OSX_SYSROOT=iphoneos \
-            -DCMAKE_OSX_ARCHITECTURES=arm64 \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0 \
-            -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DBUILD_TESTING=OFF \
-            -DLRR_FFMPEG_DIR="$RUNNER_TEMP/ffmpeg-ios"
-
-      - name: Build
-        env:
-          CMAKE_BUILD_PARALLEL_LEVEL: "4"
-        run: cmake --build build-ios
-
-      - name: Package unsigned IPA
-        run: |
-          APP=$(find build-ios -maxdepth 2 -name 'LegoRR.app' -type d | head -n1)
-          test -n "$APP" || { echo "LegoRR.app not found" >&2; find build-ios -maxdepth 2 | head -50; exit 1; }
-          echo "app: $APP"
-          ls -la "$APP"
-          test -f "$APP/Info.plist"
-          test -f "$APP/AppIcon60x60@2x.png"
-          for lib in avformat avcodec avutil swscale; do
-            ls "$APP"/Frameworks/lib$lib.*.dylib
-          done
-          test -f "$APP/FFmpeg-COPYING.LGPLv2.1.txt"
-          rm -rf ipa && mkdir -p ipa/Payload
-          cp -R "$APP" ipa/Payload/
-          (cd ipa && zip -qry ../LegoRR-unsigned.ipa Payload)
-          ls -la LegoRR-unsigned.ipa
-
-      - name: Upload IPA
-        uses: actions/upload-artifact@v4
-        with:
-          name: LegoRR-ios-unsigned-ipa
-          path: LegoRR-unsigned.ipa
-          if-no-files-found: error
+  try4:
+    needs: try3
+    if: ${{ !cancelled() && needs.try3.result != 'skipped' && needs.try3.outputs.started != 'true' }}
+    uses: ./.github/workflows/ios-build.yml
