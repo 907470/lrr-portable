@@ -563,6 +563,51 @@ void TestCdAudio(const std::string& dir)
     CHECK(media_cd_audio_stop_and_close() == 1);
 }
 
+/* [divergence:mm-music] With no Music/TrackNN files, the music is the audio
+ * files under MM/sound/Music, whatever their names and folders; a
+ * playlist.txt narrows it. */
+void TestMusicFolder()
+{
+    char result[200];
+    const std::string cwd = fixture_cwd();
+    const std::string dir = MakeTempDir();
+    CHECK(!cwd.empty() && !dir.empty());
+    CHECK(fixture_chdir(dir));
+
+    /* Nothing there: no disc. */
+    CHECK(audio_mci_send_string("open cdaudio", result, sizeof(result), NULL) != 0);
+
+    /* Named files, in folders, in another case: a disc with any track number. */
+    CHECK(SDL_CreateDirectory((dir + "/mm/Sound/music/Rock Hard").c_str()));
+    CHECK(WriteFile(dir + "/mm/Sound/music/Rock Hard/Deep Dig.WAV", MakeWave(2, 22050, 16, SineS16(22050, 0.2))));
+    CHECK(WriteFile(dir + "/mm/Sound/music/menu theme.wav", MakeWave(2, 22050, 16, SineS16(22050, 0.2))));
+    CHECK(WriteFile(dir + "/mm/Sound/music/readme.txt", MakeWave(1, 8000, 8, SquareU8(8000, 0.1))));
+    CHECK(audio_mci_send_string("open cdaudio", result, sizeof(result), NULL) == 0);
+    CHECK(audio_mci_send_string("play cdaudio from 2", result, sizeof(result), NULL) == 0);
+    CHECK(audio_mci_send_string("status cdaudio mode", result, sizeof(result), NULL) == 0);
+    CHECK(strcmp(result, "playing") == 0);
+    CHECK(audio_mci_send_string("play cdaudio from 9", result, sizeof(result), NULL) == 0);
+    /* It runs on into the next file when one ends. */
+    CHECK(WaitFor([&] {
+        audio_mci_send_string("status cdaudio current track", result, sizeof(result), NULL);
+        return atoi(result) >= 11;
+    }, 3000));
+    CHECK(audio_mci_send_string("stop cdaudio", result, sizeof(result), NULL) == 0);
+    CHECK(audio_mci_send_string("close cdaudio", result, sizeof(result), NULL) == 0);
+
+    /* A playlist that names nothing that exists leaves no music. */
+    CHECK(WriteFile(dir + "/mm/Sound/music/Playlist.TXT", std::vector<char>{ '#', ' ', 'x', '\n', 'n', 'o', '.', 'o', 'g', 'g', '\n' }));
+    CHECK(audio_mci_send_string("open cdaudio", result, sizeof(result), NULL) != 0);
+    /* One that names a folder and a file plays them. */
+    const std::string list = "Rock Hard\r\nMENU THEME.wav\r\n";
+    CHECK(WriteFile(dir + "/mm/Sound/music/Playlist.TXT", std::vector<char>(list.begin(), list.end())));
+    CHECK(audio_mci_send_string("open cdaudio", result, sizeof(result), NULL) == 0);
+    CHECK(audio_mci_send_string("play cdaudio from 3", result, sizeof(result), NULL) == 0);
+    CHECK(audio_mci_send_string("close cdaudio", result, sizeof(result), NULL) == 0);
+
+    CHECK(fixture_chdir(cwd));
+}
+
 void TestSamplePlayback(const std::string& dir)
 {
     const std::string cwd = fixture_cwd();
@@ -620,6 +665,7 @@ int RunDummy()
     CHECK(media_cd_audio_playback_available() == 1);
     TestSamplePlayback(dir);
     TestCdAudio(dir);
+    TestMusicFolder();
     audio_active_shutdown();
     CHECK(media_cd_audio_playback_available() == 0);
     SDL_QuitSubSystem(SDL_INIT_AUDIO);

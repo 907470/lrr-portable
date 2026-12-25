@@ -107,6 +107,15 @@ like a typewriter. Without the file the original sheets are used. The font is
 not shipped with the game or this repository. Details in
 [divergences.md](divergences.md), section 5.
 
+## Manic Miners music
+
+The game plays any audio file under `MM/sound/Music` (`.ogg`, `.flac`, `.mp3`,
+`.wav`, in any folders, any names), shuffled, when there are no `Music/TrackNN`
+files. Add a `playlist.txt` there to play only some of them: one file or
+folder per line, for example `LRR-Original` to use just that folder. The log
+lists what it found and which file starts each time. Details in
+[divergences.md](divergences.md), section 8.
+
 ## Wide movies
 
 A replacement MP4 wider than 4:3 (the fan intro, say) plays in its own shape

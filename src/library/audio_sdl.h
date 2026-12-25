@@ -34,6 +34,12 @@
  * files there is no disc: "open cdaudio" fails, as the original's does
  * without a CD, and the game plays no music.
  *
+ * [divergence:mm-music] A track with no such file plays the next of the
+ * audio files found anywhere under MM/sound/Music (or Data/MM/sound/Music),
+ * the way Manic Miners keeps its music: any names, in folders, shuffled so
+ * each plays once before any repeats. A playlist.txt there (one file or
+ * folder per line) narrows the choice.
+ *
  * The mixer has one device, whose speakers destination has one source:
  * the CD-audio line, two channels with one volume fader from 0 to 65535.
  * The fader scales the cdaudio device's tracks by value / 65535 per

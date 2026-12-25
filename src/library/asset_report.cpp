@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <map>
 #include <mutex>
+#include <cstring>
 #include <set>
 #include <string>
 #include <vector>
@@ -153,6 +154,43 @@ void ReportMusic(const std::string& base)
                   tracks.back().c_str());
 }
 
+/* Manic Miners' music: the audio files anywhere under MM/sound/Music, which
+ * play when there are no Music/TrackNN files (audio_sdl.cpp). */
+void ReportMMMusic()
+{
+    for (const char* root : { ".", "Data" }) {
+        std::string dir = root;
+        if (strcmp(root, ".") != 0) {
+            dir = FindNoCase(".", root);
+            if (dir.empty()) continue;
+        }
+        bool found = true;
+        for (const char* part : { "MM", "sound", "Music" }) {
+            const std::string entry = FindNoCase(dir, part);
+            if (entry.empty()) {
+                found = false;
+                break;
+            }
+            dir = Join(dir, entry);
+        }
+        if (!found || !IsDirectory(dir)) continue;
+        Tally tally;
+        Count(dir, 0, tally);
+        int audio = 0;
+        for (const char* extension : { "ogg", "flac", "mp3", "wav" }) {
+            const auto it = tally.byExtension.find(extension);
+            if (it != tally.byExtension.end()) audio += it->second;
+        }
+        const bool playlist = !FindNoCase(dir, "playlist.txt").empty();
+        LRR_ASSET_LOG("%s/sound/Music (Manic Miners music): %d audio files in %d files%s; plays when no Music/TrackNN "
+                      "files exist",
+                      dir.substr(0, dir.size() - 12).c_str(), audio, tally.files,
+                      playlist ? ", playlist.txt narrows it" : "");
+        return;
+    }
+    LRR_ASSET_LOG("MM/sound/Music: not found (Manic Miners music is any audio file under it)");
+}
+
 std::mutex s_mutex;
 std::set<std::string> s_seen;
 
@@ -174,6 +212,7 @@ extern "C" void asset_report_startup(const char* gameFolder)
     LRR_ASSET_LOG("Data folder: %s", data.empty() ? "not found" : "found");
 
     ReportMusic(".");
+    ReportMMMusic();
 
     /* MM, where Pak Tool unpacks: the port looks in MM and in Data/MM. */
     bool anyMM = false;

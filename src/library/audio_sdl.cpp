@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <random>
 #include <set>
 #include <string>
 #include <vector>
@@ -945,12 +946,190 @@ std::string TrackPath(int track)
     return std::string();
 }
 
+/* [divergence:mm-music] Manic Miners keeps its music as named files in
+ * folders, not as numbered disc tracks. When a game's track has no
+ * Music/TrackNN file, the music is played from the audio files (.ogg, .flac,
+ * .mp3, .wav) found anywhere under MM/sound/Music (or Data/MM/sound/Music):
+ * a shuffled deck, each file once before any repeats, one file for each time
+ * the game starts a track and one more each time a file ends. A file named
+ * playlist.txt in that folder narrows it: one file or folder per line,
+ * relative to the folder (blank lines and lines starting # or ; are
+ * ignored). */
+bool IsAudioFile(const std::string& name)
+{
+    const size_t dot = name.rfind('.');
+    if (dot == std::string::npos) return false;
+    const char* extension = name.c_str() + dot + 1;
+    return SDL_strcasecmp(extension, "ogg") == 0 || SDL_strcasecmp(extension, "flac") == 0 ||
+           SDL_strcasecmp(extension, "mp3") == 0 || SDL_strcasecmp(extension, "wav") == 0;
+}
+
+bool IsDirectoryPath(const std::string& path)
+{
+    SDL_PathInfo info;
+    return SDL_GetPathInfo(path.c_str(), &info) && info.type == SDL_PATHTYPE_DIRECTORY;
+}
+
+bool IsFilePath(const std::string& path)
+{
+    SDL_PathInfo info;
+    return SDL_GetPathInfo(path.c_str(), &info) && info.type == SDL_PATHTYPE_FILE;
+}
+
+SDL_EnumerationResult SDLCALL CollectNames(void* userdata, const char* dirname, const char* fname)
+{
+    (void)dirname;
+    static_cast<std::vector<std::string>*>(userdata)->push_back(fname);
+    return SDL_ENUM_CONTINUE;
+}
+
+/* Every audio file under dir, in name order. */
+void CollectAudio(const std::string& dir, int depth, std::vector<std::string>& out)
+{
+    if (depth > 8) return;
+    std::vector<std::string> names;
+    SDL_EnumerateDirectory(dir.c_str(), CollectNames, &names);
+    std::sort(names.begin(), names.end(), [](const std::string& a, const std::string& b) {
+        return SDL_strcasecmp(a.c_str(), b.c_str()) < 0;
+    });
+    for (const std::string& name : names) {
+        const std::string path = dir + "/" + name;
+        if (IsDirectoryPath(path)) CollectAudio(path, depth + 1, out);
+        else if (IsAudioFile(name)) out.push_back(path);
+    }
+}
+
+/* MM/sound/Music, or Data/MM/sound/Music, matched without case; "" if neither. */
+std::string MusicFolder()
+{
+    static const char* const kRoots[] = { ".", "Data" };
+    static const char* const kParts[] = { "MM", "sound", "Music" };
+    for (const char* root : kRoots) {
+        std::string dir = root;
+        if (strcmp(root, ".") != 0) {
+            dir = FindNoCase(".", root);
+            if (dir.empty()) continue;
+        }
+        bool found = true;
+        for (const char* part : kParts) {
+            std::string entry = FindNoCase(dir, part);
+            if (entry.empty()) {
+                found = false;
+                break;
+            }
+            dir = dir == "." ? entry : dir + "/" + entry;
+        }
+        if (found && IsDirectoryPath(dir)) return dir;
+    }
+    return std::string();
+}
+
+/* A path made of names matched without case, under dir: "" when one is missing. */
+std::string ResolveNoCase(const std::string& dir, const std::string& relative)
+{
+    std::string path = dir;
+    size_t start = 0;
+    while (start < relative.size()) {
+        size_t end = relative.find('/', start);
+        if (end == std::string::npos) end = relative.size();
+        const std::string part = relative.substr(start, end - start);
+        start = end + 1;
+        if (part.empty() || part == ".") continue;
+        const std::string entry = FindNoCase(path, part.c_str());
+        if (entry.empty()) return std::string();
+        path += "/" + entry;
+    }
+    return path;
+}
+
+std::vector<std::string> LoadMusicPool()
+{
+    std::vector<std::string> pool;
+    const std::string root = MusicFolder();
+    if (root.empty()) return pool;
+
+    const std::string playlistName = FindNoCase(root, "playlist.txt");
+    if (playlistName.empty()) {
+        CollectAudio(root, 0, pool);
+    } else {
+        size_t size = 0;
+        void* data = SDL_LoadFile((root + "/" + playlistName).c_str(), &size);
+        std::string text = data ? std::string(static_cast<const char*>(data), size) : std::string();
+        SDL_free(data);
+        size_t start = 0;
+        while (start <= text.size()) {
+            size_t end = text.find('\n', start);
+            if (end == std::string::npos) end = text.size();
+            std::string line = text.substr(start, end - start);
+            start = end + 1;
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t')) line.pop_back();
+            size_t first = line.find_first_not_of(" \t");
+            if (first == std::string::npos || line[first] == '#' || line[first] == ';') continue;
+            line = line.substr(first);
+            std::replace(line.begin(), line.end(), '\\', '/');
+            const std::string path = ResolveNoCase(root, line);
+            if (path.empty()) {
+                SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "music: playlist.txt names \"%s\", which is not in %s", line.c_str(),
+                            root.c_str());
+            } else if (IsDirectoryPath(path)) {
+                CollectAudio(path, 0, pool);
+            } else if (IsFilePath(path) && IsAudioFile(path)) {
+                pool.push_back(path);
+            }
+        }
+    }
+    SDL_Log("[assets] music: %d files from %s%s", (int)pool.size(), root.c_str(),
+            playlistName.empty() ? "" : " (playlist.txt)");
+    return pool;
+}
+
+struct MusicDeck {
+    bool loaded = false;
+    std::vector<std::string> pool;
+    std::vector<size_t> order;
+    size_t next = 0;
+    std::mt19937 random;
+};
+
+MusicDeck s_deck;
+
+/* Reads the pool once. Called from "open cdaudio", before anything plays. */
+const std::vector<std::string>& MusicPool()
+{
+    if (!s_deck.loaded) {
+        s_deck.loaded = true;
+        s_deck.pool = LoadMusicPool();
+        s_deck.random.seed((unsigned)SDL_GetTicksNS());
+    }
+    return s_deck.pool;
+}
+
+/* The next file of the shuffled deck, "" when there are none. Under the
+ * stream's lock. */
+std::string NextMusicFile()
+{
+    const std::vector<std::string>& pool = MusicPool();
+    if (pool.empty()) return std::string();
+    if (s_deck.next >= s_deck.order.size()) {
+        const size_t last = s_deck.order.empty() ? pool.size() : s_deck.order.back();
+        s_deck.order.resize(pool.size());
+        for (size_t i = 0; i < pool.size(); i++) s_deck.order[i] = i;
+        std::shuffle(s_deck.order.begin(), s_deck.order.end(), s_deck.random);
+        /* Not the file that just played, first. */
+        if (pool.size() > 1 && s_deck.order.front() == last) std::swap(s_deck.order.front(), s_deck.order.back());
+        s_deck.next = 0;
+    }
+    return pool[s_deck.order[s_deck.next++]];
+}
+
 bool AnyTrack()
 {
+    /* Called as the disc is opened: the music folder is read afresh. */
+    s_deck = MusicDeck();
     for (int track = 1; track <= 99; track++) {
         if (!TrackPath(track).empty()) return true;
     }
-    return false;
+    return !MusicPool().empty();
 }
 
 /* Under the stream's lock: start decoding track, or stop when it has no
@@ -962,15 +1141,24 @@ bool StartTrack(int track)
         s_cd.decoding = false;
     }
     std::string path = TrackPath(track);
-    if (path.empty()) return false;
-    ma_decoder_config config = ma_decoder_config_init(ma_format_s16, kCdChannels, kCdRate);
-    if (ma_decoder_init_file(path.c_str(), &config, &s_cd.decoder) != MA_SUCCESS) {
+    /* A disc track with no file of its own: the next of Manic Miners' music
+     * ([divergence:mm-music]); a file that will not decode is passed over. */
+    const bool fromDeck = path.empty();
+    size_t attempts = fromDeck ? MusicPool().size() : 1;
+    while (attempts > 0) {
+        if (fromDeck) path = NextMusicFile();
+        if (path.empty()) return false;
+        ma_decoder_config config = ma_decoder_config_init(ma_format_s16, kCdChannels, kCdRate);
+        if (ma_decoder_init_file(path.c_str(), &config, &s_cd.decoder) == MA_SUCCESS) {
+            s_cd.decoding = true;
+            s_cd.track = track;
+            if (fromDeck) SDL_Log("[assets] music: track %d -> %s", track, path.c_str());
+            return true;
+        }
         SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "cdaudio: cannot decode %s", path.c_str());
-        return false;
+        attempts--;
     }
-    s_cd.decoding = true;
-    s_cd.track = track;
-    return true;
+    return false;
 }
 
 /* The stream's get callback: decode on, and at a track's end go on to the

@@ -594,3 +594,28 @@ runs it logs, once per name, each replacement it looks for (movies, font
 sheets) and either what it used or where it looked. Lines start with
 `[assets]`, in the log (`LegoRR.log` in the app's folder on iOS).
 
+## 8. Manic Miners music (`[divergence:mm-music]`)
+
+The original plays its music from the CD's audio tracks, which the port reads
+from `Music/Track02.ogg` and so on (see "Music from track files"). Manic
+Miners keeps its music as named files in folders, so when a track has no
+`TrackNN` file the port plays the audio files (`.ogg`, `.flac`, `.mp3`,
+`.wav`) found anywhere under `MM/sound/Music`, or `Data/MM/sound/Music`.
+
+- Any file names and any folder depth. Names and folders are matched without
+  case.
+- Whenever the game starts a track, and whenever a file ends, the next file
+  of a shuffled deck plays: every file once before any repeats, never the same
+  file twice in a row. The track number the game asks for does not choose the
+  file.
+- A file `playlist.txt` in `MM/sound/Music` narrows the choice: one file or
+  folder per line, relative to that folder, with `/` or `\`. Blank lines and
+  lines starting with `#` or `;` are ignored. A line that names nothing is
+  skipped with a warning in the log.
+- `Music/TrackNN` files still win for the tracks they cover. With neither,
+  there is no music, as before.
+- A file that will not decode is skipped. The log (`[assets]` lines) says
+  which file each track started plays.
+
+No `[tweaks]` key: remove or rename `MM/sound/Music` to turn it off.
+
