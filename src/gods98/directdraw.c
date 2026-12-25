@@ -411,6 +411,57 @@ int directdraw_widescreen_margin(void)
     return (int)(directDrawGlobs.width - directdraw_frame_width_for_mode());
 }
 
+/* [divergence:movie-aspect] PORT-ONLY: a movie wider than 4:3 (an MP4 that
+ * replaces one of the originals) keeps its shape. The original movies are
+ * 4:3 and fill the 4:3 frame; a wide one stretched into that would be
+ * squashed. directdraw_movie_fit drops the frame, works out the largest
+ * rectangle of the movie's shape that fits the whole display, centred, and
+ * returns TRUE with it in *rect; the bars are black
+ * (directdraw_movie_clear, each frame). A 4:3 or narrower movie returns FALSE
+ * and nothing changes. directdraw_movie_fit_end puts the frame back when the
+ * caller had it. */
+static int s_movieFit = FALSE;
+
+int directdraw_movie_fit(unsigned int movieWidth, unsigned int movieHeight, RECT* rect)
+{
+    unsigned int displayWidth = directDrawGlobs.width;
+    unsigned int displayHeight = directDrawGlobs.height;
+    unsigned int width;
+    unsigned int height;
+
+    if (movieWidth == 0 || movieHeight == 0 || displayWidth == 0 || displayHeight == 0) return FALSE;
+    /* 4:3, give or take 2%, or narrower: the original's frame. */
+    if ((unsigned long long)movieWidth * 300ull <= (unsigned long long)movieHeight * 408ull) return FALSE;
+
+    if ((unsigned long long)movieWidth * displayHeight >= (unsigned long long)movieHeight * displayWidth) {
+        width = displayWidth;
+        height = (unsigned int)((unsigned long long)displayWidth * movieHeight / movieWidth);
+    } else {
+        height = displayHeight;
+        width = (unsigned int)((unsigned long long)displayHeight * movieWidth / movieHeight);
+    }
+    directdraw_set_framed(FALSE);
+    s_movieFit = TRUE;
+    directdraw_clear(NULL, 0);
+    rect->left = (LONG)((displayWidth - width) / 2);
+    rect->top = (LONG)((displayHeight - height) / 2);
+    rect->right = rect->left + (LONG)width;
+    rect->bottom = rect->top + (LONG)height;
+    return TRUE;
+}
+
+void directdraw_movie_clear(void)
+{
+    if (s_movieFit) directdraw_clear(NULL, 0);
+}
+
+void directdraw_movie_fit_end(int wasFramed)
+{
+    if (!s_movieFit) return;
+    s_movieFit = FALSE;
+    if (wasFramed) directdraw_set_framed(TRUE);
+}
+
 static void directdraw_frame_fill(IDirectDrawSurface4* surf, unsigned int colour)
 {
     DDBLTFX ddbltfx;

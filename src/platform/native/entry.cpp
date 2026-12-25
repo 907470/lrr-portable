@@ -45,6 +45,7 @@
 #include "platform/native/config.h"
 #ifdef IOS
 #include "gods98/files_native.h"
+#include "library/asset_report.h" // [library:filesystem] the folder report in the log
 #include "platform/native/ios/startup.h"
 #endif
 #ifdef __3DS__
@@ -168,6 +169,9 @@ int main(int argc, char** argv)
         return 0;
     }
 #endif
+    /* Which folders the port looks in, and what it found in them: the Music
+     * folder, and MM, where Pak Tool unpacks. In the log. */
+    asset_report_startup(files_native_disk_path());
 #ifdef __3DS__
     /* Sleep, the HOME menu and exit reach the game as its application
      * lifecycle (lifecycle.h). */

@@ -12,6 +12,7 @@
  * a glyph: above 122 the sheets keep their accented letters in an order of
  * their own, which stay as drawn. */
 #include "font_ttf.h"
+#include "library/asset_report.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -215,10 +216,18 @@ extern "C" void font_ttf_restyle(const char* fileName, FontTtfLoader load, void*
         g_ttf = (unsigned char*)load(FONT_TTF_PATH_A, &g_ttfSize);
         if (!g_ttf) g_ttf = (unsigned char*)load(FONT_TTF_PATH_B, &g_ttfSize);
     }
-    if (!g_ttf) return;
+    if (!g_ttf) {
+        asset_report_note("font sheet", fileName, NULL, FONT_TTF_PATH_A " or " FONT_TTF_PATH_B " (font not installed)");
+        return;
+    }
     unsigned int newSize = 0;
     unsigned char* restyled = font_ttf_restyle_sheet(g_ttf, g_ttfSize, (const unsigned char*)*buffer, *size, &newSize);
-    if (!restyled) return;
+    if (!restyled) {
+        asset_report_note("font sheet", fileName, NULL,
+                          "the sheet is not an 8-bit bitmap with a 256-colour palette, so it keeps its own letters");
+        return;
+    }
+    asset_report_note("font sheet", fileName, "Courier Prime", NULL);
     free(*buffer);
     *buffer = restyled;
     *size = newSize;

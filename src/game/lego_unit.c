@@ -6379,6 +6379,7 @@ void lego_play_movie(const char* fName, const float* screenPt)
     int noScreenPt;
     LegoRect2E rect;
     int wasFramed = TRUE; // [divergence:widescreen]
+    int fitted = 0;       // [divergence:movie-aspect]
 
     if (fName) {
         /* [divergence:widescreen] A movie without a position fills the
@@ -6398,13 +6399,23 @@ void lego_play_movie(const char* fName, const float* screenPt)
                 noScreenPt = 0;
             } else noScreenPt = 1;
             if (!noScreenPt) directdraw_return_front_buffer();
+            /* [divergence:movie-aspect] A full-screen movie wider than 4:3
+             * keeps its shape (the frame was just put up above). */
+            if (noScreenPt) {
+                unsigned int width, height;
+
+                movie_get_size(mov, &width, &height);
+                fitted = directdraw_movie_fit(width, height, (struct RECT*)&rect);
+            }
             /* PORT-ONLY: a close request ends the movie, as in
              * front_play_movie. */
             while (!s_window_close_requested &&
+                   (directdraw_movie_clear(), TRUE) && // [divergence:movie-aspect]
                    movie_update(mov, 1.0f,
-                                noScreenPt ? NULL : (struct RECT*)&rect)) {
+                                (noScreenPt && !fitted) ? NULL : (struct RECT*)&rect)) {
                 main_loop_frame_pump(noScreenPt);
             }
+            if (fitted) directdraw_movie_fit_end(TRUE); // [divergence:movie-aspect] the frame was up for it
             movie_free(mov);
         }
         if (!wasFramed) directdraw_set_framed(FALSE); // [divergence:widescreen]

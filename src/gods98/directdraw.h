@@ -141,6 +141,16 @@ int directdraw_frame_x(void);
  * moves what belongs at the right edge right by this much, and what is
  * centred by half of it. */
 int directdraw_widescreen_margin(void);
+/* [divergence:movie-aspect] PORT-ONLY (DirectDraw.c): a movie wider than 4:3
+ * is drawn at its own shape over the whole display, black around it, instead
+ * of stretched into the 4:3 frame. directdraw_movie_fit returns non-zero and
+ * the rectangle to draw into when it applies (it drops the frame); call
+ * directdraw_movie_clear before each frame and directdraw_movie_fit_end
+ * (with whether the game was framed) when the movie is over. */
+struct RECT;
+int directdraw_movie_fit(unsigned int movieWidth, unsigned int movieHeight, struct RECT* rect);
+void directdraw_movie_clear(void);
+void directdraw_movie_fit_end(int wasFramed);
 /* Puts the frame on the back buffer now, before the 3D device draws over
  * it; what is drawn after that in the frame goes on top, keyed. Nothing
  * when not framed, or already done this frame. */

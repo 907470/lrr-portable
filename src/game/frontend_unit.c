@@ -3516,6 +3516,10 @@ void front_play_movie(struct G98CMovie* movie, int skippable)
 {
     float timer;
     RECT rect;
+    int wasFramed = directdraw_is_framed(); // [divergence:movie-aspect]
+    int fitted;                              // [divergence:movie-aspect]
+    unsigned int movieWidth;                 // [divergence:movie-aspect]
+    unsigned int movieHeight;                // [divergence:movie-aspect]
 
     /* [divergence:movie-fill] The movie fills the screen in any mode; the
      * original drew it at 640x480, in the top-left corner of a larger mode. */
@@ -3523,36 +3527,41 @@ void front_play_movie(struct G98CMovie* movie, int skippable)
     rect.top = 0;
     rect.right = directdraw_frame_width(); // [divergence:widescreen] the 4:3 frame, while one is up
     rect.bottom = s_display_h;
+    /* [divergence:movie-aspect] A movie wider than 4:3 keeps its shape. */
+    movie_get_size(movie, &movieWidth, &movieHeight);
+    fitted = directdraw_movie_fit(movieWidth, movieHeight, (struct RECT*)&rect);
     timer = 0.0f;
     if (movie_update(movie, 1.0f, (struct RECT*)&rect)) {
         while (1) {
             main_loop_frame_pump(0);
             timer = timer - -1.0f;
             if ((float)movie_get_duration(movie) < timer) {
-                return;
+                break;
             }
             /* PORT-ONLY: a close request (the window's close button, or
              * SIGTERM/SIGINT through SDL's quit event) ends the movie, so
              * the game exits instead of playing the intro to its end. */
             if (s_window_close_requested) {
-                return;
+                break;
             }
             if (skippable) {
                 if (input_keyboard_down_key_count()) {
-                    return;
+                    break;
                 }
                 if (s_window_mouse_word_40) {
-                    return;
+                    break;
                 }
                 if (g_renderer_word_c) {
-                    return;
+                    break;
                 }
             }
+            directdraw_movie_clear(); // [divergence:movie-aspect] black bars
             if (!movie_update(movie, 1.0f, (struct RECT*)&rect)) {
-                return;
+                break;
             }
         }
     }
+    if (fitted) directdraw_movie_fit_end(wasFramed); // [divergence:movie-aspect]
 }
 
 // FUNCTION: LEGORR 0x004157c0

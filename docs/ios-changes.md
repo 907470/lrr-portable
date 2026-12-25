@@ -107,6 +107,22 @@ like a typewriter. Without the file the original sheets are used. The font is
 not shipped with the game or this repository. Details in
 [divergences.md](divergences.md), section 5.
 
+## Wide movies
+
+A replacement MP4 wider than 4:3 (the fan intro, say) plays in its own shape
+at full screen width, black above and below or at the sides, instead of being
+squashed into the 4:3 frame. The original 4:3 movies are unchanged. Details in
+[divergences.md](divergences.md), section 6.
+
+## Seeing what the game loads
+
+Each launch writes an `[assets]` section to `LegoRR.log` (in the app's folder
+in the Files app): the game folder, the WADs, the Music folder and its tracks,
+the `MM` folder with a file count per sub-folder, and one line for each
+replacement movie or font sheet the game asked for, saying what it used or
+where it looked. Use it to check that the `MM` folder from Pak Tool is where
+the game looks. See [divergences.md](divergences.md), section 7.
+
 ## Known limits
 
 - The iOS build has been tried on an iPhone 14 Pro only. The MP4 player works

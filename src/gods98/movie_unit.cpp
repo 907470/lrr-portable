@@ -31,6 +31,7 @@
 #include "files.h"
 #include "files_native.h"
 #include "library/video_ffmpeg.h"
+#include "library/asset_report.h" // [divergence:mp4-movies] what was looked for
 #include "../game/aitask.h"
 #include "../crt/vc5names.h"
 
@@ -254,10 +255,12 @@ static bool movie_find_mp4(const char* fName, char* out, size_t outSize)
             if (fp) {
                 fclose(fp);
                 snprintf(out, outSize, "%s", resolved);
+                asset_report_note("movie", fName, resolved, NULL);
                 return true;
             }
         }
     }
+    asset_report_note("movie", fName, NULL, "the movie's own name with .mp4, MM\\media\\movies, Data\\MM\\media\\movies");
     return false;
 }
 

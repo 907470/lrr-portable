@@ -569,3 +569,28 @@ This changes the typeface only. The text is still drawn into the game's 640 x
 resolution; scalable text comes with the layout work in the roadmap.
 
 No `[tweaks]` key yet: remove the font file to get the original sheets.
+
+## 6. Wide movies (`[divergence:movie-aspect]`)
+
+The original movies are 4:3 and fill the 4:3 frame the front end and movies
+are drawn in (see Widescreen). A replacement MP4 that is wider than 4:3
+(more than 2% over) would be squashed into that frame, so it is drawn at its
+own shape instead: `directdraw_movie_fit` (`gods98/directdraw.c`) drops the
+frame for the movie, works out the largest rectangle of the movie's shape
+that fits the whole display, centred, and the movie draws there with black
+around it (`directdraw_movie_clear` each frame). The frame comes back when the
+movie ends. A 4:3 or narrower movie, including every original AVI, is drawn
+as before. Used by `front_play_movie` and `lego_play_movie`.
+
+No `[tweaks]` key: use a 4:3 MP4, or none, to get the original behaviour.
+
+## 7. Asset report (`library/asset_report.cpp`)
+
+A debugging aid, not a change to the game. At launch the port logs which
+folders it looks in: the game folder and the folder it works from, the WADs
+and the Data folder, the Music folder (how many `TrackNN` files), and the `MM`
+and `Data/MM` folders with each sub-folder's file count by type. While it
+runs it logs, once per name, each replacement it looks for (movies, font
+sheets) and either what it used or where it looked. Lines start with
+`[assets]`, in the log (`LegoRR.log` in the app's folder on iOS).
+
