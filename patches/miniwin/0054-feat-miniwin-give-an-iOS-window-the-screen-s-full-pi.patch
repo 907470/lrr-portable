@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 23:31:32 -0600
+Subject: [PATCH] feat(miniwin): give an iOS window the screen's full pixel
+ density
+
+Without SDL_WINDOW_HIGH_PIXEL_DENSITY SDL's iOS window has one drawable pixel
+per point, so the render target is 852x393 on an iPhone 14 Pro (2556x1179
+pixels) and the picture is enlarged by the system.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_014EE9y81eaTjL5zuphP3VLR
+
+diff --git a/miniwin/src/windows/windowmessages.cpp b/miniwin/src/windows/windowmessages.cpp
+index 2c260d4..c2c4096 100644
+--- a/miniwin/src/windows/windowmessages.cpp
++++ b/miniwin/src/windows/windowmessages.cpp
+@@ -453,6 +453,12 @@ HWND CreateWindowExA(
+ 	if (dwStyle & WS_THICKFRAME) {
+ 		flags |= SDL_WINDOW_RESIZABLE;
+ 	}
++#ifdef SDL_PLATFORM_IOS
++	// Without this the window's drawable is its size in points, a third of
++	// the screen's pixels on an iPhone, and the 3D view is drawn that small
++	// and then enlarged.
++	flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
++#endif
+ 	SDL_Window* window = nullptr;
+ #ifdef __3DS__
+ 	// SDL reports a touch to the fullscreen window of the bottom (touch)

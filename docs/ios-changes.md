@@ -88,6 +88,16 @@ is made from `packaging/icons/logo-1024.png` by
 `packaging/icons/ios-from-logo.py` (Pillow). The desktop icons still come from
 `packaging/icons/regenerate.py` and the original SVG.
 
+## Full-resolution picture
+
+On an iPhone the system counts the screen in points, three to a pixel on the
+iPhone 14 Pro. The window did not ask for its full pixel density, so the game
+drew the 3D view at 852x393, the screen's size in points, and the system
+enlarged it threefold. The window now asks for the full density
+(`patches/miniwin` 0054), so the 3D view is drawn at the screen's 2556x1179.
+The menus, the HUD and all text are still the game's 640x480 art, enlarged to
+fit, so they stay soft; see the roadmap.
+
 ## Courier Prime text
 
 If `MM/fonts/CourierPrime-Bold.ttf` is in the game folder (Pak Tool writes it
