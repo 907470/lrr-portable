@@ -107,6 +107,13 @@ like a typewriter. Without the file the original sheets are used. The font is
 not shipped with the game or this repository. Details in
 [divergences.md](divergences.md), section 5.
 
+## Saves
+
+Saves live in `Documents/Saves`, apart from the game's files. Saves from
+before this (`0.sav`, `0.osf`, `0.dat`, and so on in `Documents`) are moved
+there when the app starts. Details in [divergences.md](divergences.md),
+section 9.
+
 ## Manic Miners music
 
 The game plays any audio file under `MM/sound/Music` (`.ogg`, `.flac`, `.mp3`,

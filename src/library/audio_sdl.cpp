@@ -2,6 +2,7 @@
 /* The audio library (ADR 0007, [library:audio]): SDL3 audio, and miniaudio
  * for the CD tracks' files. See audio_sdl.h for the interface. */
 #include "audio_sdl.h"
+#include "library/game_folder.h"
 
 #include <SDL3/SDL.h>
 
@@ -930,12 +931,24 @@ std::string FindNoCase(const std::string& dir, const char* want)
     return find.found;
 }
 
-/* The file of the disc's track (1-based), or "" when there is none. */
+/* A path under dir: the name itself when dir is the working directory. */
+std::string JoinPath(const std::string& dir, const std::string& name)
+{
+    if (dir.empty() || dir == ".") return name;
+    if (dir.back() == '/' || dir.back() == '\\') return dir + name;
+    return dir + "/" + name;
+}
+
+/* The file of the disc's track (1-based), or "" when there is none. The
+ * Music folder is looked for in the game's folder (library/game_folder.h):
+ * the working directory is not it on iOS. */
 std::string TrackPath(int track)
 {
     if (track < 1 || track > 99) return std::string();
-    std::string dir = FindNoCase(".", "Music");
-    if (dir.empty()) return std::string();
+    const std::string base = game_folder_get();
+    const std::string music = FindNoCase(base, "Music");
+    if (music.empty()) return std::string();
+    const std::string dir = JoinPath(base, music);
     static const char* const kExtensions[] = { "ogg", "flac", "mp3", "wav" };
     for (const char* extension : kExtensions) {
         char name[32];
@@ -999,25 +1012,25 @@ void CollectAudio(const std::string& dir, int depth, std::vector<std::string>& o
     }
 }
 
-/* MM/sound/Music, or Data/MM/sound/Music, matched without case; "" if neither. */
+/* MM/sound/Music, or Data/MM/sound/Music, in the game's folder, matched
+ * without case; "" if neither. */
 std::string MusicFolder()
 {
-    static const char* const kRoots[] = { ".", "Data" };
+    const std::string base = game_folder_get();
+    std::vector<std::string> roots = { base };
+    const std::string data = FindNoCase(base, "Data");
+    if (!data.empty()) roots.push_back(JoinPath(base, data));
     static const char* const kParts[] = { "MM", "sound", "Music" };
-    for (const char* root : kRoots) {
+    for (const std::string& root : roots) {
         std::string dir = root;
-        if (strcmp(root, ".") != 0) {
-            dir = FindNoCase(".", root);
-            if (dir.empty()) continue;
-        }
         bool found = true;
         for (const char* part : kParts) {
-            std::string entry = FindNoCase(dir, part);
+            const std::string entry = FindNoCase(dir, part);
             if (entry.empty()) {
                 found = false;
                 break;
             }
-            dir = dir == "." ? entry : dir + "/" + entry;
+            dir = JoinPath(dir, entry);
         }
         if (found && IsDirectoryPath(dir)) return dir;
     }

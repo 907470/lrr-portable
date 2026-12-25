@@ -156,14 +156,13 @@ void ReportMusic(const std::string& base)
 
 /* Manic Miners' music: the audio files anywhere under MM/sound/Music, which
  * play when there are no Music/TrackNN files (audio_sdl.cpp). */
-void ReportMMMusic()
+void ReportMMMusic(const std::string& base)
 {
-    for (const char* root : { ".", "Data" }) {
+    std::vector<std::string> roots = { base };
+    const std::string data = FindNoCase(base, "Data");
+    if (!data.empty()) roots.push_back(Join(base, data));
+    for (const std::string& root : roots) {
         std::string dir = root;
-        if (strcmp(root, ".") != 0) {
-            dir = FindNoCase(".", root);
-            if (dir.empty()) continue;
-        }
         bool found = true;
         for (const char* part : { "MM", "sound", "Music" }) {
             const std::string entry = FindNoCase(dir, part);
@@ -182,13 +181,30 @@ void ReportMMMusic()
             if (it != tally.byExtension.end()) audio += it->second;
         }
         const bool playlist = !FindNoCase(dir, "playlist.txt").empty();
-        LRR_ASSET_LOG("%s/sound/Music (Manic Miners music): %d audio files in %d files%s; plays when no Music/TrackNN "
-                      "files exist",
-                      dir.substr(0, dir.size() - 12).c_str(), audio, tally.files,
-                      playlist ? ", playlist.txt narrows it" : "");
+        LRR_ASSET_LOG("%s (Manic Miners music): %d audio files in %d files%s; plays when no Music/TrackNN files exist",
+                      dir.c_str(), audio, tally.files, playlist ? ", playlist.txt narrows it" : "");
         return;
     }
-    LRR_ASSET_LOG("MM/sound/Music: not found (Manic Miners music is any audio file under it)");
+    LRR_ASSET_LOG("MM/sound/Music: not found in %s or its Data folder (Manic Miners music is any audio file under it)",
+                  base.c_str());
+}
+
+/* base/where/name, each part matched without case, or "". */
+std::string ResolveFolder(const std::string& base, const char* where, const char* name)
+{
+    std::string dir = base;
+    std::string path = std::string(where) + "/" + name;
+    size_t start = 0;
+    while (start < path.size()) {
+        size_t end = path.find('/', start);
+        if (end == std::string::npos) end = path.size();
+        const std::string part = path.substr(start, end - start);
+        start = end + 1;
+        const std::string entry = FindNoCase(dir, part.c_str());
+        if (entry.empty()) return std::string();
+        dir = Join(dir, entry);
+    }
+    return IsDirectory(dir) ? dir : std::string();
 }
 
 std::mutex s_mutex;
@@ -198,44 +214,61 @@ std::set<std::string> s_seen;
 
 extern "C" void asset_report_startup(const char* gameFolder)
 {
+    /* The folder the port reads the game from: the working directory unless
+     * the configuration names another (the app's Documents folder on iOS). */
+    const std::string base = gameFolder && gameFolder[0] ? gameFolder : ".";
     char* cwd = SDL_GetCurrentDirectory();
-    LRR_ASSET_LOG("game folder: %s", gameFolder && gameFolder[0] ? gameFolder : "(not set)");
-    LRR_ASSET_LOG("working folder: %s (the game's relative paths start here)", cwd ? cwd : "(unknown)");
+    LRR_ASSET_LOG("game folder: %s", gameFolder && gameFolder[0] ? gameFolder : "(not set: the working folder)");
+    LRR_ASSET_LOG("working folder: %s", cwd ? cwd : "(unknown)");
     SDL_free(cwd);
+    if (!IsDirectory(base)) LRR_ASSET_LOG("the game folder is not a folder that can be read");
 
     /* The game's own data. */
     for (const char* wad : { "LegoRR0.wad", "LegoRR1.wad" }) {
-        const std::string found = FindNoCase(".", wad);
+        const std::string found = FindNoCase(base, wad);
         LRR_ASSET_LOG("%s: %s", wad, found.empty() ? "not found" : "found");
     }
-    const std::string data = FindNoCase(".", "Data");
+    const std::string data = FindNoCase(base, "Data");
     LRR_ASSET_LOG("Data folder: %s", data.empty() ? "not found" : "found");
 
-    ReportMusic(".");
-    ReportMMMusic();
+    ReportMusic(base);
+    ReportMMMusic(base);
 
     /* MM, where Pak Tool unpacks: the port looks in MM and in Data/MM. */
     bool anyMM = false;
-    const std::string mm = FindNoCase(".", "MM");
-    if (!mm.empty() && IsDirectory(mm)) {
-        ReportMM("MM", mm);
+    const std::string mm = FindNoCase(base, "MM");
+    if (!mm.empty() && IsDirectory(Join(base, mm))) {
+        ReportMM("MM", Join(base, mm));
         anyMM = true;
     }
     if (!data.empty()) {
-        const std::string dataMM = FindNoCase(data, "MM");
-        if (!dataMM.empty() && IsDirectory(Join(data, dataMM))) {
-            ReportMM("Data/MM", Join(data, dataMM));
+        const std::string dataMM = FindNoCase(Join(base, data), "MM");
+        if (!dataMM.empty() && IsDirectory(Join(Join(base, data), dataMM))) {
+            ReportMM("Data/MM", Join(Join(base, data), dataMM));
             anyMM = true;
         }
     }
     if (!anyMM) {
-        LRR_ASSET_LOG("MM: not found in . or Data (Manic Miners fonts, movies and icons will not load; drop the "
-                      "folder Pak Tool made next to the game's Data folder)");
+        LRR_ASSET_LOG("MM: not found in %s or its Data folder (Manic Miners fonts, movies and icons will not load; "
+                      "put the MM folder Pak Tool made there)",
+                      base.c_str());
     }
+
+    /* The Saves folder (iOS keeps the saves apart from the game's files). */
+    const std::string saves = FindNoCase(base, "Saves");
+    LRR_ASSET_LOG("Saves folder: %s", saves.empty() ? "not found (saves go where legorr:savepath says)" : "found");
 
     /* The files the port asks for first, by name. */
     for (const char* file : { "MM/fonts/CourierPrime-Bold.ttf", "Data/MM/fonts/CourierPrime-Bold.ttf" }) {
-        LRR_ASSET_LOG("font file %s: %s", file, IsFile(file) ? "present" : "absent");
+        LRR_ASSET_LOG("font file %s: %s", file, IsFile(Join(base, file)) ? "present" : "absent");
+    }
+    /* A font by any name, where Pak Tool puts fonts: the font file's real name. */
+    for (const char* where : { "MM", "Data/MM" }) {
+        const std::string fonts = ResolveFolder(base, where, "fonts");
+        if (fonts.empty()) continue;
+        for (const std::string& entry : List(fonts)) {
+            LRR_ASSET_LOG("  %s/fonts: %s", where, entry.c_str());
+        }
     }
 }
 

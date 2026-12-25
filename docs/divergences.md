@@ -587,7 +587,9 @@ No `[tweaks]` key: use a 4:3 MP4, or none, to get the original behaviour.
 ## 7. Asset report (`library/asset_report.cpp`)
 
 A debugging aid, not a change to the game. At launch the port logs which
-folders it looks in: the game folder and the folder it works from, the WADs
+folders it looks in: the game folder (the configuration's `diskpath`, which is
+the Documents folder on iOS, not the working folder, which there is the app
+itself) and the folder it works from, the WADs
 and the Data folder, the Music folder (how many `TrackNN` files), and the `MM`
 and `Data/MM` folders with each sub-folder's file count by type. While it
 runs it logs, once per name, each replacement it looks for (movies, font
@@ -618,4 +620,17 @@ Miners keeps its music as named files in folders, so when a track has no
   which file each track started plays.
 
 No `[tweaks]` key: remove or rename `MM/sound/Music` to turn it off.
+
+## 9. iOS saves in their own folder
+
+On iOS the save directory (`legorr:savepath`) is `Documents/Saves`, not
+`Documents` itself, so the saves (`<n>.sav`, `<n>.osf` and the `<n>.dat`
+thumbnails) stay apart from the game's data and the `MM` folder. At launch,
+saves found in `Documents` are moved into `Saves` (one that is already there
+is left alone, and the log says so). `src/platform/native/ios/config.cpp`.
+
+The music lookup (`Music/TrackNN`, and section 8's `MM/sound/Music`) and the
+asset report look in the game folder, `diskpath`, the same folder the game's
+own file layer reads. They used to look in the working directory, which on
+iOS is the app bundle, so music in Documents was never found.
 
