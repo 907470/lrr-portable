@@ -24,9 +24,12 @@ anything you can see, tried on a phone.
 
 ## Next
 
-1. **Scalable text.** The fonts are bitmap sheets (`FONT5_HI`, `ToolTipFont`,
-   `MBriefFONT` and the rest). The original typeface will be supplied, then the
-   text is drawn at any size instead of from the bitmaps.
+1. **Scalable text.** The typeface is chosen: Courier Prime Bold, the typewriter
+   face Manic Miners uses, for all text including the menus. Step one is in
+   (see [ios-changes.md](ios-changes.md)): the game's bitmap sheets are
+   redrawn from the font at load time. Still to do: draw text at the screen's
+   resolution instead of into the 640 x 480 picture, which comes with the
+   layout engine below, and the accented letters, which keep the old bitmaps.
 
 ## Later
 

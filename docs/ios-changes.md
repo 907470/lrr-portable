@@ -88,11 +88,21 @@ is made from `packaging/icons/logo-1024.png` by
 `packaging/icons/ios-from-logo.py` (Pillow). The desktop icons still come from
 `packaging/icons/regenerate.py` and the original SVG.
 
+## Courier Prime text
+
+If `MM/fonts/CourierPrime-Bold.ttf` is in the game folder (Pak Tool writes it
+when it unpacks the Manic Miners pak), the game redraws its font sheets in that
+font when it loads them: letters, digits and punctuation, set on one width
+like a typewriter. Without the file the original sheets are used. The font is
+not shipped with the game or this repository. Details in
+[divergences.md](divergences.md), section 5.
+
 ## Known limits
 
 - The iOS build has been tried on an iPhone 14 Pro only. The MP4 player works
   there with the Manic Miners cutscenes.
 - Menu animations (`.flh` files and the small menu `.avi` files) are not
   touched by the MP4 change.
-- The game's own HUD and menus are still the original bitmaps; see the
+- The game's own HUD and menus are still drawn into the 640 x 480 picture, so
+  Courier Prime text is only as sharp as that picture; see the
   [roadmap](ios-roadmap.md).

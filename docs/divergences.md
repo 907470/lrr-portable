@@ -512,6 +512,7 @@ Each one is marked `// [library:<area>]` at its call site (ADR 0007).
 | CD music | MCI cdaudio | track files through miniaudio |
 | Time | winmm | `SDL_GetTicks` |
 | Video | DirectShow, AVIFile | FFmpeg; AVFoundation for MP4 on iOS |
+| Fonts | bitmap sheets only | the same sheets, redrawn from a TrueType font when one is installed (section 5) |
 | Keyboard | DirectInput | SDL keyboard state through a scancode to `DIK_*` table |
 | Filesystem | Windows paths | host paths, case-insensitive, `SDL_IOStream`, `SDL_GlobDirectory` |
 | Config | registry, Mode Selection dialog | iniparser (`LegoRR.ini`) |
@@ -546,3 +547,25 @@ The pairs, by original name, with the Manic Miners file: `intro` (INTRO),
 LAVACH1 and LAVACH2 for the last pair). The game's checks that a movie
 exists (`file_exists` on the original name) are unchanged, so the AVI stays
 beside the MP4.
+
+## 5. TrueType text (`[divergence:ttf-fonts]`)
+
+The game draws text from bitmap sheets of 10 x 19 glyph cells (`gods98/font.c`).
+When `MM\fonts\CourierPrime-Bold.ttf` (or `Data\MM\fonts\...`) exists,
+`Image_LoadBMPScaled` hands each font sheet to `font_ttf_restyle`
+(`library/font_ttf.cpp`, stb_truetype), which returns the same sheet with the
+letters, digits and punctuation (characters 32 to 122) redrawn in that font:
+same size, same cell grid, same colour as the sheet's brightest ink, glyphs
+set on one fixed width like a typewriter. `font.c` is unchanged and reads the
+new sheet as it read the old.
+
+Accented letters stay as the sheet drew them. A sheet that cannot be
+restyled (not 8-bit, no ink) and a missing or unreadable font leave the
+original sheet in use, so the game plays as before without the file. Pak
+Tool puts the font there when it unpacks the Manic Miners pak.
+
+This changes the typeface only. The text is still drawn into the game's 640 x
+480 picture, so it is as sharp as that picture, not at the screen's
+resolution; scalable text comes with the layout work in the roadmap.
+
+No `[tweaks]` key yet: remove the font file to get the original sheets.

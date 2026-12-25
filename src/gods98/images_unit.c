@@ -27,6 +27,7 @@
 #include "images_unit.h"
 #include "images_imports.h"
 #include "directdraw.h" // [divergence:widescreen] directdraw_widescreen_margin
+#include "library/font_ttf.h" // [divergence:ttf-fonts] font_ttf_restyle
 
 
 #define IMAGE_GLOB_FLAG_INITIALISED 0x00000001
@@ -300,6 +301,7 @@ Image* Image_LoadBMPScaled(const char* fileName, unsigned int width,
     penZero = pen255 = Image_RGB2CR(0, 0, 0);
 
     if ((buffer = file_load_binary(fileName, &size)) != NULL) {
+        font_ttf_restyle(fileName, file_load_binary, &buffer, &size); // [divergence:ttf-fonts] [library:font]
         BMP_Parse(buffer, size, &image);
 
         if (!image.rgb) {

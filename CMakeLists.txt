@@ -375,6 +375,8 @@ if(NINTENDO_3DS)
 endif()
 set_source_files_properties("${SRC_ROOT}/library/miniaudio_impl.c" PROPERTIES
   COMPILE_OPTIONS "$<IF:$<C_COMPILER_ID:MSVC>,/w,-w>")
+set_source_files_properties("${SRC_ROOT}/library/stb_truetype_impl.c" PROPERTIES
+  COMPILE_OPTIONS "$<IF:$<C_COMPILER_ID:MSVC>,/w,-w>")
 if(LRR_MOVIES)
   foreach(_name IN ITEMS LIBAVFORMAT LIBAVCODEC LIBAVUTIL LIBSWSCALE)
     target_compile_definitions(library PRIVATE

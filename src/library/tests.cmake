@@ -52,3 +52,9 @@ lrr_unit_test_variant(audio_mix OF audio
   ARGS disk
   LABELS audio
   SKIP_RETURN_CODE 77)
+
+# The font library: name filter, bad inputs and the fall-back.
+lrr_unit_test(font_ttf SOURCES ${SRC_ROOT}/library/test_font_ttf.cpp
+  INCLUDES ${SRC_ROOT}
+  LINK library
+  LABELS font)
