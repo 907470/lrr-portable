@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace {
@@ -118,11 +119,12 @@ bool IOS_RunLauncher(const std::vector<std::string>& mods, const std::string& la
 
         SDL_SetRenderDrawColor(renderer, 18, 14, 10, 255);
         SDL_RenderClear(renderer);
-        const float t = std::min(w / 24.0f, h / 12.0f) / 8.0f * 2.0f;
+        /* Sizes follow the screen: 1 is right for a 1179-pixel-high one. */
+        const float unit = std::max(0.5f, std::min(h / 1179.0f, w / 2556.0f));
         SDL_SetRenderDrawColor(renderer, 255, 170, 40, 255);
-        Centered(renderer, SDL_FRect{ 0, h * 0.08f, w, h * 0.10f }, std::max(2.0f, t * 1.6f), "LEGO ROCK RAIDERS");
+        Centered(renderer, SDL_FRect{ 0, h * 0.08f, w, h * 0.10f }, std::max(1.0f, std::floor(8.0f * unit)), "LEGO ROCK RAIDERS");
         SDL_SetRenderDrawColor(renderer, 190, 190, 180, 255);
-        Centered(renderer, SDL_FRect{ 0, h * 0.19f, w, h * 0.06f }, std::max(1.5f, t * 0.8f), "Choose a version");
+        Centered(renderer, SDL_FRect{ 0, h * 0.19f, w, h * 0.06f }, std::max(1.0f, std::floor(4.0f * unit)), "Choose a version");
         for (size_t i = 0; i < buttons.size(); i++) {
             const Button& b = buttons[i];
             const bool down = (int)i == pressed;
@@ -133,8 +135,8 @@ bool IOS_RunLauncher(const std::vector<std::string>& mods, const std::string& la
             SDL_FRect inner{ b.rect.x + 3, b.rect.y + 3, b.rect.w - 6, b.rect.h - 6 };
             if (b.last) SDL_RenderRect(renderer, &inner);
             SDL_SetRenderDrawColor(renderer, 235, 225, 205, 255);
-            float scale = std::max(1.5f, t);
-            while (scale > 1.5f && TextWidth(scale, b.label) > b.rect.w - 20) scale -= 0.5f;
+            float scale = std::max(1.0f, std::floor(6.0f * unit));
+            while (scale > 1.0f && TextWidth(scale, b.label) > b.rect.w - 20) scale -= 1.0f;
             Centered(renderer, b.rect, scale, b.label);
         }
         SDL_RenderPresent(renderer);
