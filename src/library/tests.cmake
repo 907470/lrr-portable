@@ -59,6 +59,12 @@ lrr_unit_test(game_folder SOURCES ${SRC_ROOT}/library/test_game_folder.cpp
   LINK library
   LABELS library)
 
+# Mods: which folders count, the remembered choice.
+lrr_unit_test(mods SOURCES ${SRC_ROOT}/library/test_mods.cpp
+  INCLUDES ${SRC_ROOT}
+  LINK library
+  LABELS library)
+
 # The font library: name filter, bad inputs and the fall-back.
 lrr_unit_test(font_ttf SOURCES ${SRC_ROOT}/library/test_font_ttf.cpp
   INCLUDES ${SRC_ROOT}

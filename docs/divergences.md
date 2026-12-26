@@ -659,3 +659,18 @@ text sheet also gets a copy drawn 4 times larger with soft edges
 multiplied by 4 and the destination unchanged. The game still measures and cuts
 the ordinary sheet, so layout does not change. Without the font nothing is
 different. The `[assets]` report lists each such sheet as "font sheet (sharp)".
+
+## 12. Mods (`[divergence:mods]`)
+
+A game version that replaces the WADs, such as Baz's Mod, lives in
+`<game folder>/Mods/<name>/` with WADs named like the game's own
+(`LegoRR0.wad`, `LegoRR1.wad`). `file_initialise` mounts the chosen mod's WADs
+after the game's; the last WAD mounted wins a name (`wad_is_file_in_wad`), so
+the mod's files replace the game's and everything else stays. With no mod chosen
+nothing is mounted. The log says which WADs were mounted (`[assets] mod ...`).
+
+On iOS, when `Mods/` holds at least one folder with a `.wad` file, a launcher
+(`platform/native/ios/launcher.cpp`) runs before the game loads and asks which
+version to play; the last choice is marked and kept in `Mods/last.txt`. A mod's
+saves go in `Saves/<name>/`. Without a `Mods` folder the launcher never shows.
+The scan and the remembered choice are in `library/mods.cpp`.

@@ -24,6 +24,7 @@
 
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_iostream.h>
+#include <SDL3/SDL_log.h>
 #include <miniwin/windows.h>
 
 #include "files_native.h"
@@ -35,6 +36,7 @@
 #include "utils.h"
 #include "g98_024.h"
 #include "g98_029.h"
+#include "library/mods_active.h" // [divergence:mods] mods_active
 
 /* The original calls an empty variadic function, folded into 00484c90
  * (Flic_Nothing), with its debug messages. C++ cannot call 00484c90's
@@ -173,6 +175,20 @@ void file_initialise(const char* programName, int insistOnCD,
         // STRING: LEGORR 0x004aaf50
         snprintf(wadFile, sizeof(wadFile), "%s%i.wad", programName, i);
         if (file_load_wad(wadFile) != -1) foundWad = 1;
+    }
+
+    /* [divergence:mods] The chosen mod's WADs, mounted after the game's: the
+     * last one mounted wins a name, so the mod's files replace the game's
+     * and the rest stay. */
+    if (mods_active()[0] != '\0') {
+        for (i = 0; i < FILE_MAXWADS; i++) {
+            char modWad[FILE_MAXPATH];
+            snprintf(modWad, sizeof(modWad), "Mods\\%s\\%s%i.wad", mods_active(), programName, i);
+            if (file_load_wad(modWad) != -1) {
+                SDL_Log("[assets] mod %s: mounted %s", mods_active(), modWad);
+                foundWad = 1;
+            }
+        }
     }
 
     files_disk_dir(dirBuf, FILE_MAXPATH); // [library:config]

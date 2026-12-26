@@ -47,6 +47,8 @@
 #include "gods98/files_native.h"
 #include "library/asset_report.h" // [library:filesystem] the folder report in the log
 #include "library/game_folder.h"  // [library:filesystem] where the library code looks for files
+#include "library/mods.h"  // [divergence:mods] the game versions in Mods
+#include "platform/native/ios/launcher.h"
 #include "platform/native/ios/startup.h"
 #endif
 #ifdef __3DS__
@@ -58,6 +60,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
                    LPSTR lpCmdLine, int cmdShow);
@@ -168,6 +171,29 @@ int main(int argc, char** argv)
     if (!IOS_EnsureGameFiles(files_native_disk_path())) {
         SDL_Quit();
         return 0;
+    }
+    /* [divergence:mods] With game versions in Documents/Mods (Baz's Mod), ask
+     * which to play before anything loads: the WADs are mounted at start-up.
+     * Each version keeps its saves in its own folder. */
+    {
+        const std::string folder = files_native_disk_path() ? files_native_disk_path() : "";
+        const std::vector<std::string> mods = mods_scan(folder);
+        if (!mods.empty()) {
+            std::string pick;
+            if (!IOS_RunLauncher(mods, mods_last(folder, mods), &pick)) {
+                SDL_Quit();
+                return 0;
+            }
+            mods_remember(folder, pick);
+            mods_set_active(pick.c_str());
+            if (!pick.empty() && files_native_save_path() != NULL) {
+                std::string saves = files_native_save_path();
+                if (!saves.empty() && saves.back() != '/' && saves.back() != '\\') saves += '/';
+                saves += pick + "/";
+                if (SDL_CreateDirectory(saves.c_str())) LRR_SetSetting(LRR_SETTING_SAVEPATH, saves.c_str());
+            }
+            SDL_Log("Mod: %s", pick.empty() ? "none (the original game)" : pick.c_str());
+        }
     }
 #endif
     /* Which folders the port looks in, and what it found in them: the Music

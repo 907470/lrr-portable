@@ -423,6 +423,7 @@ if(NINTENDO_SWITCH)
 endif()
 if(IOS)
   list(APPEND LRR_SEAM_SOURCES "${PLATFORM_DIR}/native/ios/config.cpp"
+    "${PLATFORM_DIR}/native/ios/launcher.cpp"
     "${PLATFORM_DIR}/native/ios/startup.mm")
   set_source_files_properties("${PLATFORM_DIR}/native/ios/startup.mm"
     PROPERTIES COMPILE_OPTIONS "-fobjc-arc")

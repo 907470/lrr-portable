@@ -153,3 +153,7 @@ the game looks. See [divergences.md](divergences.md), section 7.
 ## Sharper text
 
 With Courier Prime installed, the game's text is now drawn from a copy of each font sheet that is 4 times larger with smooth edges, so menus and in-game text are no longer blocky. Layout is unchanged. See divergence 11 in `divergences.md`.
+
+## Mods and the launcher
+
+Put a mod in `Documents/Mods/<name>/` with its WADs (for Baz's Mod: its `LegoRR0.wad` and `LegoRR1.wad`). The next start shows a launcher with a button for the original game and one for each mod. The game's own WADs stay where they are; the mod's files take priority over them. Each mod has its own saves in `Documents/Saves/<name>/`. Remove the `Mods` folder to get rid of the launcher.
