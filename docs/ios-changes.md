@@ -116,12 +116,13 @@ section 9.
 
 ## Manic Miners music
 
-The game plays any audio file under `MM/sound/Music` (`.ogg`, `.flac`, `.mp3`,
-`.wav`, in any folders, any names), shuffled, when there are no `Music/TrackNN`
-files. Add a `playlist.txt` there to play only some of them: one file or
-folder per line, for example `LRR-Original` to use just that folder. The log
-lists what it found and which file starts each time. Details in
-[divergences.md](divergences.md), section 8.
+When `MM/sound/Music` exists, the game shuffles the audio files in it (any
+names, any folders, `.ogg`, `.flac`, `.mp3`, `.wav`) together with the files in
+`Music`, and plays the next one each time it starts a track. Add a
+`playlist.txt` to `MM/sound/Music` to use only some of its files: one file or
+folder per line, for example `LRR-Original`. The log lists what it found and
+which file starts each time. Details in [divergences.md](divergences.md),
+section 8.
 
 ## Wide movies
 

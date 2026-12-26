@@ -34,11 +34,12 @@
  * files there is no disc: "open cdaudio" fails, as the original's does
  * without a CD, and the game plays no music.
  *
- * [divergence:mm-music] A track with no such file plays the next of the
- * audio files found anywhere under MM/sound/Music (or Data/MM/sound/Music),
- * the way Manic Miners keeps its music: any names, in folders, shuffled so
- * each plays once before any repeats. A playlist.txt there (one file or
- * folder per line) narrows the choice.
+ * [divergence:mm-music] With an MM/sound/Music folder (or Data/MM/sound/Music)
+ * every track the game starts plays the next of the audio files found
+ * anywhere under it and in Music, the way Manic Miners keeps its music: any
+ * names, in folders, shuffled so each plays once before any repeats. A
+ * playlist.txt in MM/sound/Music (one file or folder per line) narrows its
+ * part of the choice.
  *
  * [divergence:cd-track-end] A track ends with its file: the disc does not
  * run on into the next track, and "status cdaudio current track" becomes the

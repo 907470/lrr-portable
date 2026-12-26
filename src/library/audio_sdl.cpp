@@ -961,9 +961,9 @@ std::string TrackPath(int track)
 }
 
 /* [divergence:mm-music] Manic Miners keeps its music as named files in
- * folders, not as numbered disc tracks. When a game's track has no
- * Music/TrackNN file, the music is played from the audio files (.ogg, .flac,
- * .mp3, .wav) found anywhere under MM/sound/Music (or Data/MM/sound/Music):
+ * folders, not as numbered disc tracks. When MM/sound/Music (or
+ * Data/MM/sound/Music) exists, the music is played from the audio files
+ * (.ogg, .flac, .mp3, .wav) found anywhere under it and in the Music folder:
  * a shuffled deck, each file once before any repeats, one file for each time
  * the game starts a track (a track ends with its file: see FeedCd). A file named
  * playlist.txt in that folder narrows it: one file or folder per line,
@@ -1063,6 +1063,7 @@ std::vector<std::string> LoadMusicPool()
     if (root.empty()) return pool;
 
     const std::string playlistName = FindNoCase(root, "playlist.txt");
+    size_t manicMiners = 0;
     if (playlistName.empty()) {
         CollectAudio(root, 0, pool);
     } else {
@@ -1092,8 +1093,14 @@ std::vector<std::string> LoadMusicPool()
             }
         }
     }
-    SDL_Log("[assets] music: %d files from %s%s", (int)pool.size(), root.c_str(),
-            playlistName.empty() ? "" : " (playlist.txt)");
+    manicMiners = pool.size();
+    /* The game's own tracks, the audio files in Music (Track02.ogg and the
+     * like), shuffle in with them. */
+    const std::string base = game_folder_get();
+    const std::string music = FindNoCase(base, "Music");
+    if (!music.empty() && IsDirectoryPath(JoinPath(base, music))) CollectAudio(JoinPath(base, music), 0, pool);
+    SDL_Log("[assets] music: %d files from %s%s, %d from Music, shuffled together", (int)manicMiners, root.c_str(),
+            playlistName.empty() ? "" : " (playlist.txt)", (int)(pool.size() - manicMiners));
     return pool;
 }
 
@@ -1154,10 +1161,12 @@ bool StartTrack(int track)
         ma_decoder_uninit(&s_cd.decoder);
         s_cd.decoding = false;
     }
-    std::string path = TrackPath(track);
-    /* A disc track with no file of its own: the next of Manic Miners' music
-     * ([divergence:mm-music]); a file that will not decode is passed over. */
-    const bool fromDeck = path.empty();
+    /* With Manic Miners' music in MM/sound/Music, every track the game starts
+     * is the next file of the shuffled deck of that and the Music folder
+     * ([divergence:mm-music]); a file that will not decode is passed over.
+     * Without it, the disc's own TrackNN files, by number. */
+    const bool fromDeck = !MusicPool().empty();
+    std::string path = fromDeck ? std::string() : TrackPath(track);
     size_t attempts = fromDeck ? MusicPool().size() : 1;
     while (attempts > 0) {
         if (fromDeck) path = NextMusicFile();

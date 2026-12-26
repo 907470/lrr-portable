@@ -181,7 +181,7 @@ void ReportMMMusic(const std::string& base)
             if (it != tally.byExtension.end()) audio += it->second;
         }
         const bool playlist = !FindNoCase(dir, "playlist.txt").empty();
-        LRR_ASSET_LOG("%s (Manic Miners music): %d audio files in %d files%s; plays when no Music/TrackNN files exist",
+        LRR_ASSET_LOG("%s (Manic Miners music): %d audio files in %d files%s; they shuffle with the audio files in Music",
                       dir.c_str(), audio, tally.files, playlist ? ", playlist.txt narrows it" : "");
         return;
     }
