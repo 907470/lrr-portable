@@ -636,3 +636,14 @@ asset report look in the game folder, `diskpath`, the same folder the game's
 own file layer reads. They used to look in the working directory, which on
 iOS is the app bundle, so music in Documents was never found.
 
+## 10. A CD track ends with its file (`[divergence:cd-track-end]`)
+
+A disc keeps playing into the next track, and the game polls for the end of
+the track it asked for (current track past it, or stopped) and then plays a
+track of its own choosing. With more tracks than the game uses (a Music folder
+with `Track01`..`Track12`, or the whole of Manic Miners' music) the port would
+play the start of the next file until the poll noticed, so a track change came
+a second late. The port now stops at the end of the file, with the current
+track one past it, as a disc with no track after it does. The log says when
+each track starts, how long it played, and when it stopped.
+

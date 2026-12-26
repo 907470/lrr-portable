@@ -40,6 +40,10 @@
  * each plays once before any repeats. A playlist.txt there (one file or
  * folder per line) narrows the choice.
  *
+ * [divergence:cd-track-end] A track ends with its file: the disc does not
+ * run on into the next track, and "status cdaudio current track" becomes the
+ * next number, which the game's completion poll takes as the track's end.
+ *
  * The mixer has one device, whose speakers destination has one source:
  * the CD-audio line, two channels with one volume fader from 0 to 65535.
  * The fader scales the cdaudio device's tracks by value / 65535 per

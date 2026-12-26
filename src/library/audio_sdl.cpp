@@ -896,6 +896,7 @@ struct CdAudio {
     bool playing;      /* under the stream's lock */
     int track;         /* 1-based, under the stream's lock */
     bool decoding;
+    ma_uint64 frames;  /* decoded of the current file, under the stream's lock */
     ma_decoder decoder;
     SDL_AudioDeviceID device;
     SDL_AudioStream* stream;
@@ -964,7 +965,7 @@ std::string TrackPath(int track)
  * Music/TrackNN file, the music is played from the audio files (.ogg, .flac,
  * .mp3, .wav) found anywhere under MM/sound/Music (or Data/MM/sound/Music):
  * a shuffled deck, each file once before any repeats, one file for each time
- * the game starts a track and one more each time a file ends. A file named
+ * the game starts a track (a track ends with its file: see FeedCd). A file named
  * playlist.txt in that folder narrows it: one file or folder per line,
  * relative to the folder (blank lines and lines starting # or ; are
  * ignored). */
@@ -1164,8 +1165,9 @@ bool StartTrack(int track)
         ma_decoder_config config = ma_decoder_config_init(ma_format_s16, kCdChannels, kCdRate);
         if (ma_decoder_init_file(path.c_str(), &config, &s_cd.decoder) == MA_SUCCESS) {
             s_cd.decoding = true;
+            s_cd.frames = 0;
             s_cd.track = track;
-            if (fromDeck) SDL_Log("[assets] music: track %d -> %s", track, path.c_str());
+            SDL_Log("[assets] music: track %d -> %s", track, path.c_str());
             return true;
         }
         SDL_LogWarn(SDL_LOG_CATEGORY_AUDIO, "cdaudio: cannot decode %s", path.c_str());
@@ -1191,6 +1193,7 @@ void SDLCALL FeedCd(void* userdata, SDL_AudioStream* stream, int additional,
         ma_uint64 want = (ma_uint64)std::min(4096, (additional + frameBytes - 1) / frameBytes);
         ma_uint64 got = 0;
         ma_result result = ma_decoder_read_pcm_frames(&s_cd.decoder, frames, want, &got);
+        s_cd.frames += got;
         if (got > 0) {
             /* The mixer's fader, as the CD drive's analogue line was. */
             for (int c = 0; c < kCdChannels; c++) {
@@ -1206,11 +1209,20 @@ void SDLCALL FeedCd(void* userdata, SDL_AudioStream* stream, int additional,
             additional -= (int)got * frameBytes;
         }
         if (got < want || result != MA_SUCCESS) {
-            if (!StartTrack(s_cd.track + 1)) {
-                s_cd.track++;
-                s_cd.playing = false;
-                SDL_FlushAudioStream(stream);
-            }
+            /* [divergence:cd-track-end] The disc stops at the end of the track
+             * it was asked to play, as one with no track after it does. A disc
+             * runs on into the next track, and the game, which polls for the
+             * track's end (media_cd_audio_track_completion_poll) and then plays
+             * another of its own choosing, would play the start of the next
+             * file first: a second of an unrelated track. The current track
+             * becomes the next number, which is what the poll looks for. */
+            SDL_Log("[assets] music: track %d ended after %.1f s", s_cd.track,
+                    (double)s_cd.frames / (double)kCdRate);
+            ma_decoder_uninit(&s_cd.decoder);
+            s_cd.decoding = false;
+            s_cd.track++;
+            s_cd.playing = false;
+            SDL_FlushAudioStream(stream);
         }
     }
 }
@@ -1239,6 +1251,7 @@ void StopCd()
 {
     if (!s_cd.stream) return;
     SDL_LockAudioStream(s_cd.stream);
+    if (s_cd.playing) SDL_Log("[assets] music: track %d stopped after %.1f s", s_cd.track, (double)s_cd.frames / (double)kCdRate);
     s_cd.playing = false;
     if (s_cd.decoding) {
         ma_decoder_uninit(&s_cd.decoder);

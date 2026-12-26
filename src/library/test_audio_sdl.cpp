@@ -587,11 +587,14 @@ void TestMusicFolder()
     CHECK(audio_mci_send_string("status cdaudio mode", result, sizeof(result), NULL) == 0);
     CHECK(strcmp(result, "playing") == 0);
     CHECK(audio_mci_send_string("play cdaudio from 9", result, sizeof(result), NULL) == 0);
-    /* It runs on into the next file when one ends. */
+    /* A track ends with its file; the disc does not run on into another
+     * (the game plays the next itself), and the current track moves on. */
     CHECK(WaitFor([&] {
-        audio_mci_send_string("status cdaudio current track", result, sizeof(result), NULL);
-        return atoi(result) >= 11;
+        audio_mci_send_string("status cdaudio mode", result, sizeof(result), NULL);
+        return strcmp(result, "stopped") == 0;
     }, 3000));
+    CHECK(audio_mci_send_string("status cdaudio current track", result, sizeof(result), NULL) == 0);
+    CHECK(strcmp(result, "10") == 0);
     CHECK(audio_mci_send_string("stop cdaudio", result, sizeof(result), NULL) == 0);
     CHECK(audio_mci_send_string("close cdaudio", result, sizeof(result), NULL) == 0);
 
