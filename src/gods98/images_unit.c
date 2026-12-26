@@ -28,6 +28,9 @@
 #include "images_imports.h"
 #include "directdraw.h" // [divergence:widescreen] directdraw_widescreen_margin
 #include "library/font_ttf.h" // [divergence:ttf-fonts] font_ttf_restyle
+#include "library/image_hires.h" // [divergence:sharp-text] a finer surface for the text sheets
+
+#define IMAGE_SHARP_SCALE 4 // [divergence:sharp-text] how much finer the text sheets are drawn
 
 
 #define IMAGE_GLOB_FLAG_INITIALISED 0x00000001
@@ -113,6 +116,8 @@ void Image_Shutdown(void)
 // FUNCTION: LEGORR 0x0047d470
 void Image_Remove(Image* dead)
 {
+    IDirectDrawSurface4* fine = (IDirectDrawSurface4*)image_hires_take(dead); // [divergence:sharp-text]
+    if (fine) fine->Release();
     Image_Surface(dead)->Release();
 
     dead->nextFree = imageGlobs.freeList;
@@ -284,6 +289,33 @@ int Image_24BitSourceCopy(DDSURFACEDESC2* desc, BMP_Image* image)
     return 1;
 }
 
+// [divergence:sharp-text] Builds the finer surface of a text sheet from its
+// enlarged bitmap and keeps it beside the image.
+static void Image_AttachSharp(Image* image, void* fineBuffer, unsigned int fineSize)
+{
+    BMP_Image fine = { 0 };
+    DDSURFACEDESC2 ddsd = { 0 };
+    IDirectDrawSurface4* surface = NULL;
+
+    BMP_Parse(fineBuffer, fineSize, &fine);
+    if (fine.width == 0 || fine.height == 0) {
+        BMP_Cleanup(&fine);
+        return;
+    }
+    ddsd.dwSize = sizeof(ddsd);
+    ddsd.dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH;
+    ddsd.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY;
+    ddsd.dwWidth = fine.width;
+    ddsd.dwHeight = fine.height;
+    if (lpDD()->CreateSurface(&ddsd, &surface, NULL) == DD_OK) {
+        if (Image_CopyToDataToSurface(surface, &fine))
+            image_hires_attach(image, surface, IMAGE_SHARP_SCALE);
+        else
+            surface->Release();
+    }
+    BMP_Cleanup(&fine);
+}
+
 // FUNCTION: LEGORR 0x0047d9d0
 Image* Image_LoadBMPScaled(const char* fileName, unsigned int width,
                            unsigned int height)
@@ -297,10 +329,13 @@ Image* Image_LoadBMPScaled(const char* fileName, unsigned int width,
     unsigned int penZero;
     unsigned int pen255;
     char name[1024];
+    void* fineBuffer = NULL; // [divergence:sharp-text]
+    unsigned int fineSize = 0;
 
     penZero = pen255 = Image_RGB2CR(0, 0, 0);
 
     if ((buffer = file_load_binary(fileName, &size)) != NULL) {
+        fineBuffer = font_ttf_hires(fileName, file_load_binary, buffer, size, IMAGE_SHARP_SCALE, &fineSize); // [divergence:sharp-text] [library:font]
         font_ttf_restyle(fileName, file_load_binary, &buffer, &size); // [divergence:ttf-fonts] [library:font]
         BMP_Parse(buffer, size, &image);
 
@@ -328,6 +363,8 @@ Image* Image_LoadBMPScaled(const char* fileName, unsigned int width,
             if (Image_CopyToDataToSurface(surface, &image)) {
                 if ((newImage = Image_Create(surface, image.width, image.height,
                                              penZero, pen255)) != NULL) {
+                    if (fineBuffer) Image_AttachSharp(newImage, fineBuffer, fineSize); // [divergence:sharp-text]
+                    free(fineBuffer);
                     BMP_Cleanup(&image);
                     free(buffer);
                     return newImage;
@@ -336,6 +373,7 @@ Image* Image_LoadBMPScaled(const char* fileName, unsigned int width,
         }
 
         if (surface) surface->Release();
+        free(fineBuffer);
         BMP_Cleanup(&image);
         free(buffer);
     }
@@ -367,6 +405,10 @@ void Image_SetPenZeroTrans(Image* image)
     colourKey.dwColorSpaceLowValue = image->penZero;
     colourKey.dwColorSpaceHighValue = image->penZero;
     Image_Surface(image)->SetColorKey(DDCKEY_SRCBLT, &colourKey);
+    { // [divergence:sharp-text] the finer surface keys the same colour
+        IDirectDrawSurface4* fine = (IDirectDrawSurface4*)image_hires_get(image, NULL);
+        if (fine) fine->SetColorKey(DDCKEY_SRCBLT, &colourKey);
+    }
     image->flags |= IMAGE_FLAG_TRANS;
 }
 
@@ -387,6 +429,10 @@ void Image_SetupTrans(Image* image, float lowr, float lowg, float lowb,
     colourKey.dwColorSpaceLowValue = Image_DDColorMatch(Image_Surface(image), low);
     colourKey.dwColorSpaceHighValue = Image_DDColorMatch(Image_Surface(image), high);
     Image_Surface(image)->SetColorKey(DDCKEY_SRCBLT, &colourKey);
+    { // [divergence:sharp-text] the finer surface keys the same colour
+        IDirectDrawSurface4* fine = (IDirectDrawSurface4*)image_hires_get(image, NULL);
+        if (fine) fine->SetColorKey(DDCKEY_SRCBLT, &colourKey);
+    }
     image->flags |= IMAGE_FLAG_TRANS;
 }
 
@@ -419,12 +465,26 @@ void Image_DisplayScaled(Image* image, const Area2F* src,
         }
     }
 
-    if (image->flags & IMAGE_FLAG_TRANS)
-        DirectDraw_bSurf()->Blt(destPos ? &r_dst : NULL, Image_Surface(image),
-                                        src ? &r_src : NULL, DDBLT_KEYSRC | DDBLT_WAIT, NULL);
-    else
-        DirectDraw_bSurf()->Blt(destPos ? &r_dst : NULL, Image_Surface(image),
-                                        src ? &r_src : NULL, DDBLT_WAIT, NULL);
+    { // [divergence:sharp-text] draw from the finer surface when there is one
+        int fineScale = 0;
+        IDirectDrawSurface4* from = Image_Surface(image);
+        IDirectDrawSurface4* fine = (IDirectDrawSurface4*)image_hires_get(image, &fineScale);
+        if (fine && fineScale > 1) {
+            if (src) {
+                r_src.left *= fineScale;
+                r_src.top *= fineScale;
+                r_src.right *= fineScale;
+                r_src.bottom *= fineScale;
+            }
+            from = fine;
+        }
+        if (image->flags & IMAGE_FLAG_TRANS)
+            DirectDraw_bSurf()->Blt(destPos ? &r_dst : NULL, from,
+                                            src ? &r_src : NULL, DDBLT_KEYSRC | DDBLT_WAIT, NULL);
+        else
+            DirectDraw_bSurf()->Blt(destPos ? &r_dst : NULL, from,
+                                            src ? &r_src : NULL, DDBLT_WAIT, NULL);
+    }
 }
 
 // FUNCTION: LEGORR 0x0047de60

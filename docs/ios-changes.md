@@ -149,3 +149,7 @@ the game looks. See [divergences.md](divergences.md), section 7.
 - The game's own HUD and menus are still drawn into the 640 x 480 picture, so
   Courier Prime text is only as sharp as that picture; see the
   [roadmap](ios-roadmap.md).
+
+## Sharper text
+
+With Courier Prime installed, the game's text is now drawn from a copy of each font sheet that is 4 times larger with smooth edges, so menus and in-game text are no longer blocky. Layout is unchanged. See divergence 11 in `divergences.md`.

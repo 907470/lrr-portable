@@ -204,15 +204,153 @@ extern "C" unsigned char* font_ttf_restyle_sheet(const unsigned char* ttf, unsig
     return out;
 }
 
+
+/* [divergence:sharp-text] The same sheet drawn `K` times larger: each cell is
+ * K x K times its size, the letters are drawn at that size with soft edges
+ * (a few palette entries between black and the ink colour), and the glyphs
+ * this library does not redraw are enlarged as they are. The game keeps
+ * measuring and cutting the ordinary sheet; this one is only what is drawn. */
+extern "C" unsigned char* font_ttf_hires_sheet(const unsigned char* ttf, unsigned int ttfSize,
+                                               const unsigned char* bmp, unsigned int bmpSize,
+                                               int K, unsigned int* outSize)
+{
+    Sheet s;
+    if (K < 2 || K > 8 || !ttf || ttfSize < 12 || !bmp || !parse_sheet(bmp, bmpSize, &s)) return NULL;
+    if ((long long)s.width * K > 16384 || (long long)s.height * K > 16384) return NULL;
+
+    stbtt_fontinfo info;
+    int offset = stbtt_GetFontOffsetForIndex(ttf, 0);
+    if (offset < 0 || !stbtt_InitFont(&info, ttf, offset)) return NULL;
+    int ascent, descent, lineGap;
+    stbtt_GetFontVMetrics(&info, &ascent, &descent, &lineGap);
+    if (ascent - descent <= 0) return NULL;
+
+    const int cw = s.width / GRID_W;
+    const int ch = s.height / GRID_H;
+    const int W = s.width * K, H = s.height * K;
+    const int stride = (W + 3) & ~3;
+
+    /* The header and palette as they were, then the enlarged pixels. */
+    const size_t total = (size_t)s.pixels + (size_t)stride * H;
+    unsigned char* out = (unsigned char*)calloc(total, 1);
+    if (!out) return NULL;
+    memcpy(out, bmp, s.pixels);
+    out[2] = (unsigned char)(total & 255); out[3] = (unsigned char)((total >> 8) & 255);
+    out[4] = (unsigned char)((total >> 16) & 255); out[5] = (unsigned char)((total >> 24) & 255);
+    out[18] = (unsigned char)(W & 255); out[19] = (unsigned char)((W >> 8) & 255);
+    out[20] = (unsigned char)((W >> 16) & 255); out[21] = (unsigned char)((W >> 24) & 255);
+    const int signedH = s.bottomUp ? H : -H;
+    out[22] = (unsigned char)(signedH & 255); out[23] = (unsigned char)((signedH >> 8) & 255);
+    out[24] = (unsigned char)((signedH >> 16) & 255); out[25] = (unsigned char)((signedH >> 24) & 255);
+    memset(out + 34, 0, 4); /* image size: unspecified */
+    Sheet o = s;
+    o.width = W; o.height = H; o.stride = stride;
+
+    bool used[256] = { false };
+    for (int y = 0; y < s.height; y++)
+        for (int x = 0; x < s.width; x++) {
+            unsigned char v = *px((unsigned char*)bmp, s, x, y);
+            used[v] = true;
+            for (int dy = 0; dy < K; dy++)
+                for (int dx = 0; dx < K; dx++) *px(out, o, x * K + dx, y * K + dy) = v;
+        }
+
+    unsigned char* pal = out + s.palette;
+    int inkIndex = -1;
+    double bestLum = -1;
+    for (int i = 1; i < 255; i++) {
+        if (!used[i]) continue;
+        double lum = 0.114 * pal[4 * i] + 0.587 * pal[4 * i + 1] + 0.299 * pal[4 * i + 2];
+        if (lum > bestLum) { bestLum = lum; inkIndex = i; }
+    }
+    if (inkIndex < 0) { free(out); return NULL; }
+    const unsigned char inkB = pal[4 * inkIndex], inkG = pal[4 * inkIndex + 1], inkR = pal[4 * inkIndex + 2];
+
+    /* Soft edges: up to RAMP unused entries, from dim to bright. */
+    enum { RAMP = 6 };
+    static const int level[RAMP] = { 20, 35, 50, 65, 80, 92 };
+    int ramp[RAMP];
+    int rampCount = 0;
+    for (int i = 254; i >= 1 && rampCount < RAMP; i--)
+        if (!used[i]) ramp[rampCount++] = i;
+    for (int r = 0; r < rampCount; r++) {
+        /* ramp[0] is the dimmest */
+        const int idx = ramp[r], pct = level[r * RAMP / (rampCount ? rampCount : 1)];
+        pal[4 * idx] = (unsigned char)(inkB * pct / 100);
+        pal[4 * idx + 1] = (unsigned char)(inkG * pct / 100);
+        pal[4 * idx + 2] = (unsigned char)(inkR * pct / 100);
+        pal[4 * idx + 3] = 0;
+    }
+
+    /* The same sizing as the ordinary sheet, then drawn K times finer. */
+    float scale = (float)(ch - 1) / (float)(ascent - descent);
+    int adv, lsb;
+    stbtt_GetCodepointHMetrics(&info, 'M', &adv, &lsb);
+    if (adv * scale > cw - 1) scale = (float)(cw - 1) / (float)adv;
+    if (scale <= 0) { free(out); return NULL; }
+    const int baseline = 1 + (int)floorf(ascent * scale + 0.5f);
+    int advance = (int)ceilf(adv * scale);
+    if (advance < 1) advance = 1;
+    if (advance > cw) advance = cw;
+    const int glyphWidth = advance < cw ? advance + 1 : advance;
+    const float fine = scale * (float)K;
+
+    for (int row = 0; row < GRID_H; row++) {
+        for (int col = 0; col < GRID_W; col++) {
+            const int code = 32 + row * GRID_W + col;
+            if (code > LAST_CHAR) continue;
+            const int cx = col * cw, cy = row * ch;
+            bool hasInk = false;
+            for (int y = 0; y < ch && !hasInk; y++)
+                for (int x = 0; x < cw; x++) {
+                    unsigned char v = *px((unsigned char*)bmp, s, cx + x, cy + y);
+                    if (v != 0 && v != 255) { hasInk = true; break; }
+                }
+            if (!hasInk && code != 32) continue;
+
+            for (int y = 0; y < ch * K; y++)
+                for (int x = 0; x < cw * K; x++)
+                    *px(out, o, cx * K + x, cy * K + y) = x < glyphWidth * K ? 0 : 255;
+            if (code == 32) continue;
+
+            int x0, y0, x1, y1;
+            stbtt_GetCodepointBitmapBox(&info, code, fine, fine, &x0, &y0, &x1, &y1);
+            const int gw = x1 - x0, gh = y1 - y0;
+            if (gw <= 0 || gh <= 0) continue;
+            unsigned char* cover = (unsigned char*)calloc((size_t)gw * gh, 1);
+            if (!cover) continue;
+            stbtt_MakeCodepointBitmap(&info, cover, gw, gh, gw, fine, fine, code);
+            const int ox = ((glyphWidth - 1) * K - gw) / 2;
+            for (int y = 0; y < gh; y++) {
+                for (int x = 0; x < gw; x++) {
+                    const int dx = ox + x, dy = baseline * K + y0 + y;
+                    if (dx < 0 || dx >= glyphWidth * K || dy < 0 || dy >= ch * K) continue;
+                    const unsigned char c = cover[y * gw + x];
+                    unsigned char* dst = px(out, o, cx * K + dx, cy * K + dy);
+                    if (c >= 200 || rampCount == 0) {
+                        if (c >= 128) *dst = (unsigned char)inkIndex;
+                    } else if (c >= 24) {
+                        *dst = (unsigned char)ramp[(c - 24) * rampCount / 176];
+                    }
+                }
+            }
+            free(cover);
+        }
+    }
+    if (outSize) *outSize = (unsigned)total;
+    return out;
+}
+
 namespace {
 unsigned char* g_ttf = NULL;
 unsigned g_ttfSize = 0;
 bool g_tried = false;
 } // namespace
 
-extern "C" void font_ttf_restyle(const char* fileName, FontTtfLoader load, void** buffer, unsigned int* size)
+namespace {
+/* The font, looked up once. */
+bool ensure_ttf(FontTtfLoader load)
 {
-    if (!load || !buffer || !*buffer || !size || !font_ttf_is_sheet_name(fileName)) return;
     if (!g_tried) {
         g_tried = true;
         g_ttf = (unsigned char*)load(FONT_TTF_PATH_A, &g_ttfSize);
@@ -224,7 +362,23 @@ extern "C" void font_ttf_restyle(const char* fileName, FontTtfLoader load, void*
         if (!g_ttf) g_ttf = (unsigned char*)game_folder_load(FONT_TTF_PATH_B, &g_ttfSize);
         if (g_ttf) SDL_Log("[assets] font: using Courier Prime Bold (%u bytes)", g_ttfSize);
     }
-    if (!g_ttf) {
+    return g_ttf != NULL;
+}
+} // namespace
+
+extern "C" unsigned char* font_ttf_hires(const char* fileName, FontTtfLoader load, const void* bmp,
+                                         unsigned int bmpSize, int scale, unsigned int* outSize)
+{
+    if (!load || !bmp || !font_ttf_is_sheet_name(fileName) || !ensure_ttf(load)) return NULL;
+    unsigned char* hi = font_ttf_hires_sheet(g_ttf, g_ttfSize, (const unsigned char*)bmp, bmpSize, scale, outSize);
+    if (hi) asset_report_note("font sheet (sharp)", fileName, "Courier Prime, drawn larger", NULL);
+    return hi;
+}
+
+extern "C" void font_ttf_restyle(const char* fileName, FontTtfLoader load, void** buffer, unsigned int* size)
+{
+    if (!load || !buffer || !*buffer || !size || !font_ttf_is_sheet_name(fileName)) return;
+    if (!ensure_ttf(load)) {
         asset_report_note("font sheet", fileName, NULL, FONT_TTF_PATH_A " or " FONT_TTF_PATH_B " (font not installed)");
         return;
     }

@@ -648,3 +648,14 @@ a second late. The port now stops at the end of the file, with the current
 track one past it, as a disc with no track after it does. The log says when
 each track starts, how long it played, and when it stopped.
 
+
+## 11. Sharp text (`[divergence:sharp-text]`)
+
+The text sheets were redrawn at their original cell size and then stretched to
+the window, so letters looked blocky. When Courier Prime is installed, each
+text sheet also gets a copy drawn 4 times larger with soft edges
+(`font_ttf_hires_sheet`). `images_unit.c` keeps it beside the image
+(`library/image_hires.cpp`) and draws from it, with the source rectangle
+multiplied by 4 and the destination unchanged. The game still measures and cuts
+the ordinary sheet, so layout does not change. Without the font nothing is
+different. The `[assets]` report lists each such sheet as "font sheet (sharp)".

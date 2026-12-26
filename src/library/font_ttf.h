@@ -38,6 +38,18 @@ unsigned char* font_ttf_restyle_sheet(const unsigned char* ttf, unsigned int ttf
                                       const unsigned char* bmp, unsigned int bmpSize,
                                       unsigned int* outSize);
 
+/* [divergence:sharp-text] The same sheet drawn `scale` times larger, with soft
+ * letter edges, for drawing; the game keeps measuring the ordinary sheet.
+ * A malloc'd 8-bit BMP (its size in *outSize), or NULL when there is no font
+ * or `bmp` is not a sheet. */
+unsigned char* font_ttf_hires_sheet(const unsigned char* ttf, unsigned int ttfSize,
+                                    const unsigned char* bmp, unsigned int bmpSize,
+                                    int scale, unsigned int* outSize);
+
+/* font_ttf_hires_sheet with the installed font, for a sheet of that name. */
+unsigned char* font_ttf_hires(const char* fileName, FontTtfLoader load, const void* bmp,
+                              unsigned int bmpSize, int scale, unsigned int* outSize);
+
 #ifdef __cplusplus
 }
 #endif

@@ -50,6 +50,12 @@ int main()
     CHECK(font_ttf_restyle_sheet(NULL, 0, sheet, size, &out) == NULL, "no font gives nothing");
     CHECK(font_ttf_restyle_sheet(junk, sizeof(junk), junk, sizeof(junk), &out) == NULL, "garbage is not a sheet");
 
+    CHECK(font_ttf_hires_sheet(junk, sizeof(junk), sheet, size, 4, &out) == NULL, "garbage is not a font (sharp)");
+    CHECK(font_ttf_hires_sheet(NULL, 0, sheet, size, 4, &out) == NULL, "no font gives nothing (sharp)");
+    CHECK(font_ttf_hires_sheet(junk, sizeof(junk), junk, sizeof(junk), 4, &out) == NULL, "garbage is not a sheet (sharp)");
+    CHECK(font_ttf_hires("Interface\\Fonts\\Test.bmp", [](const char*, unsigned int*) -> void* { return NULL; },
+                         sheet, size, 4, &out) == NULL, "a missing font gives no sharp sheet");
+
     /* With no font installed the sheet is left alone. */
     void* buffer = sheet;
     unsigned bsize = size;
