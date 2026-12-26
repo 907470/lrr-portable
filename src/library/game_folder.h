@@ -17,6 +17,13 @@ void game_folder_set(const char* path);
 /* Never NULL or empty. */
 const char* game_folder_get(void);
 
+/* The file at `relative` under the game folder, its names matched without
+ * case and with / or \\ between them ("MM\\fonts\\Courier.ttf"). Returns a
+ * malloc'd copy of the file (free it) and its size, or NULL when there is no
+ * such file. For library code that wants a file the game's own loader does not
+ * reach, such as one beside the game's data rather than in it. */
+void* game_folder_load(const char* relative, unsigned int* size);
+
 #ifdef __cplusplus
 }
 #endif

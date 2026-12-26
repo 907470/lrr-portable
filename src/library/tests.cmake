@@ -53,6 +53,12 @@ lrr_unit_test_variant(audio_mix OF audio
   LABELS audio
   SKIP_RETURN_CODE 77)
 
+# The game folder: finding a file under it without case.
+lrr_unit_test(game_folder SOURCES ${SRC_ROOT}/library/test_game_folder.cpp
+  INCLUDES ${SRC_ROOT}
+  LINK library
+  LABELS library)
+
 # The font library: name filter, bad inputs and the fall-back.
 lrr_unit_test(font_ttf SOURCES ${SRC_ROOT}/library/test_font_ttf.cpp
   INCLUDES ${SRC_ROOT}

@@ -13,7 +13,9 @@
  * their own, which stay as drawn. */
 #include "font_ttf.h"
 #include "library/asset_report.h"
+#include "library/game_folder.h"
 
+#include <SDL3/SDL_log.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -215,6 +217,12 @@ extern "C" void font_ttf_restyle(const char* fileName, FontTtfLoader load, void*
         g_tried = true;
         g_ttf = (unsigned char*)load(FONT_TTF_PATH_A, &g_ttfSize);
         if (!g_ttf) g_ttf = (unsigned char*)load(FONT_TTF_PATH_B, &g_ttfSize);
+        /* The game's loader only reaches files by the paths the game itself
+         * uses, and on iOS did not find one in MM beside Data (the font was
+         * there, in the Documents folder). Look in the game folder directly. */
+        if (!g_ttf) g_ttf = (unsigned char*)game_folder_load(FONT_TTF_PATH_A, &g_ttfSize);
+        if (!g_ttf) g_ttf = (unsigned char*)game_folder_load(FONT_TTF_PATH_B, &g_ttfSize);
+        if (g_ttf) SDL_Log("[assets] font: using Courier Prime Bold (%u bytes)", g_ttfSize);
     }
     if (!g_ttf) {
         asset_report_note("font sheet", fileName, NULL, FONT_TTF_PATH_A " or " FONT_TTF_PATH_B " (font not installed)");
